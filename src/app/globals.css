@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+:root {
+  --background: #FAF8F5;
+  --foreground: #141413;
+  --muted: #F3EFE9;
+  --muted-foreground: #716D64;
+  --card: #FFFFFF;
+  --card-foreground: #141413;
+  --border: #E8E3D9;
+  --border-subtle: #F0ECE4;
+  --sand-50: #FAF8F5;
+  --sand-100: #F3EFE9;
+  --sand-200: #E8E3D9;
+  --sand-300: #D8D2C4;
+  --sand-800: #292623;
+  --sand-900: #171513;
+  --charcoal-900: #121211;
+  --charcoal-800: #1C1A18;
+  --charcoal-700: #2C2926;
+  --charcoal-600: #48443F;
+  --charcoal-500: #66615A;
+  --charcoal-400: #888279;
+  --accent-gold: #967046;
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: var(--font-playfair), Georgia, serif;
+  --font-mono: var(--font-geist-mono), monospace;
+  --color-sand-50: var(--sand-50);
+  --color-sand-100: var(--sand-100);
+  --color-sand-200: var(--sand-200);
+  --color-sand-300: var(--sand-300);
+  --color-charcoal-900: var(--charcoal-900);
+  --color-charcoal-800: var(--charcoal-800);
+  --color-charcoal-700: var(--charcoal-700);
+  --color-charcoal-600: var(--charcoal-600);
+  --color-charcoal-500: var(--charcoal-500);
+  --color-charcoal-400: var(--charcoal-400);
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  letter-spacing: -0.011em;
+}
+
+/* Subtle styling utilities for editorial feel */
+.font-editorial {
+  font-family: var(--font-serif);
+}
+
+/* Smooth focus rings */
+*:focus-visible {
+  outline: 2px solid var(--charcoal-900);
+  outline-offset: 2px;
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #FAF8F5;
+}
+::-webkit-scrollbar-thumb {
+  background: #D8D2C4;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #B8B0A0;
+}
