@@ -33,7 +33,7 @@ export const SECURITY_HEADERS = [
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: https: blob: https://img.clerk.com",
       "font-src 'self' data:",
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.clerk.accounts.dev https://*.clerk.com https://cdn.jsdelivr.net blob:",
+      "connect-src 'self' ws: wss: https://*.supabase.co wss://*.supabase.co https://*.clerk.accounts.dev https://*.clerk.com https://cdn.jsdelivr.net blob:",
       "worker-src 'self' blob:",
       "frame-ancestors 'none'",
     ].join("; "),

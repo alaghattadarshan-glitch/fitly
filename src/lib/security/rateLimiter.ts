@@ -73,7 +73,13 @@ export class UpstashRedisStore implements RateLimiterStore {
     const redisToken = token || process.env.UPSTASH_REDIS_REST_TOKEN;
     this.fallbackStore = fallbackStore || new SharedClusterStore();
 
-    if (redisUrl && redisToken && !redisUrl.includes("placeholder")) {
+    if (
+      redisUrl &&
+      redisToken &&
+      !redisUrl.includes("placeholder") &&
+      !redisUrl.includes("your-") &&
+      !redisToken.includes("your-")
+    ) {
       try {
         this.redis = new Redis({
           url: redisUrl,

@@ -6,6 +6,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const isClerkEnabled = Boolean(
     clerkPubKey &&
     !clerkPubKey.includes("placeholder") &&
+    !clerkPubKey.includes("your-") &&
     (clerkPubKey.startsWith("pk_live_") || clerkPubKey.startsWith("pk_test_"))
   );
 

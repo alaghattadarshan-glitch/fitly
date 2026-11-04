@@ -15,7 +15,12 @@ let poolInstance: Pool | null = null;
 
 export function isNeonConfigured(): boolean {
   const url = process.env.DATABASE_URL;
-  return Boolean(url && !url.includes("placeholder") && (url.startsWith("postgres://") || url.startsWith("postgresql://")));
+  return Boolean(
+    url &&
+    !url.includes("placeholder") &&
+    !url.includes("your-") &&
+    (url.startsWith("postgres://") || url.startsWith("postgresql://"))
+  );
 }
 
 export function getDbPool(): Pool | null {

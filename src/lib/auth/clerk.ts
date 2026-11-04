@@ -27,7 +27,9 @@ export function isClerkConfigured(): boolean {
     pubKey &&
     secretKey &&
     !pubKey.includes("placeholder") &&
-    !secretKey.includes("placeholder")
+    !pubKey.includes("your-") &&
+    !secretKey.includes("placeholder") &&
+    !secretKey.includes("your-")
   );
 }
 

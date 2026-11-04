@@ -188,3 +188,4 @@ Duration: ~7.8 seconds
 11. `tests/recommendationEngine.test.ts` (18 tests): 4D anatomical matching, ease allowances.
 12. `tests/productLinkIntelligence.test.ts` (14 tests): Retailer URL extraction, size table parsing.
 13. `tests/pilotWorkflows.test.ts` (14 tests): Pilot onboarding, invitation codes, merchant status.
+
