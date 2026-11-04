@@ -601,6 +601,33 @@ Stage 12.7 audited and validated FITLY's transition to real cloud infrastructure
 
 ---
 
+## 8.4 Stage 12.8: Cloud Credential Configuration & Staging Connection
+
+Stage 12.8 established comprehensive environment validation, credential onboarding checklists, and runtime health probes:
+
+- **Startup Credential Validation Engine (`src/lib/env.ts` & `src/instrumentation.ts`)**:
+  - Implemented Next.js 16 server instrumentation hook (`register()`).
+  - Enforces `validateStartupEnvironment({ strict })`: halts boot with descriptive errors in strict production if required credentials are missing; emits structured diagnostics in development/test fallback mode.
+  - Hardens `assertServerSecret()` to guarantee sensitive credentials cannot be evaluated inside client bundles.
+- **Proactive Health Probes Updated**:
+  - `/api/live`: Validates runtime liveness and Node process availability (returns 200).
+  - `/api/ready`: Inspects database connectivity (Neon vs Supabase fallback) and cache readiness.
+  - `/api/health`: Comprehensive system status with granular subsystem health (`database`, `auth`, `rateLimiter`, `memory`).
+- **Security & Content Security Policy (CSP)**:
+  - Updated `next.config.ts` CSP to support Clerk authentication domains (`*.clerk.accounts.dev`, `*.clerk.com`, `img.clerk.com`) and secure WebSockets.
+- **Git Repository & Secrets Hygiene**:
+  - Git repository initialized on branch `main` with root commit `502c037`.
+  - `.gitignore` verified to exclude `.env*.local` while tracking `.env.example`.
+- **Quality Assurance & Test Health**:
+  - **187 automated tests passing** across 21 test suites (`npm test`).
+  - **90 production routes** compiled cleanly with Turbopack in 2.1s (`npm run build`).
+  - TypeScript: **0 errors** (`npx tsc --noEmit`).
+  - ESLint: **0 errors** (`npm run lint`).
+- **Documentation**:
+  - `FITLY_STAGE_12_8_CREDENTIAL_CONFIG_REPORT.md` (complete inventory, credential onboarding checklist, service verification matrix).
+
+---
+
 ## 9. Status & Next Development Roadmap (Stage 13 / Post-Pilot Expansion)
 
 Stages 1 through 12 are fully implemented, verified, hardened, and documented.
