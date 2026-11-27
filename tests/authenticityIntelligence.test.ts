@@ -5,6 +5,8 @@ import { discoverOfficialProduct } from "../src/lib/authenticity/officialDiscove
 import { verifySeller } from "../src/lib/authenticity/sellerVerifier";
 import { evaluateAuthenticityRisk } from "../src/lib/authenticity/riskEngine";
 import { evaluatePhysicalUpload } from "../src/lib/authenticity/physicalVerifier";
+import { analyzeProductImages, validateImageDataUrl } from "../src/lib/authenticity/visionAnalyzer";
+import { extractOcrFromImage, parseStructuredLabelFields, redactInvoicePii } from "../src/lib/authenticity/ocrExtractor";
 import { getAuthenticitySizeGuidance } from "../src/lib/authenticity/sizeBridge";
 import { authenticityRepository } from "../src/lib/db/repositories/authenticityRepository";
 import { measurementRepository } from "../src/lib/db/repositories/measurementRepository";
@@ -47,7 +49,23 @@ describe("FITLY Authenticity Intelligence Suite", () => {
 
     assert.equal(official.matchStatus, "exact_article_match");
     assert.equal(seller.classification, "AUTHORIZED_SELLER_VERIFIED");
-    assert.equal(report.outcome, "STRONG_SUPPORTING_EVIDENCE");
+    // Gate: manual/self-reported listing without physical corroboration caps at PARTIAL_SUPPORTING_EVIDENCE
+    assert.equal(report.outcome, "PARTIAL_SUPPORTING_EVIDENCE");
+    // With physical label corroboration, upgrades to STRONG_SUPPORTING_EVIDENCE
+    const physOk = evaluatePhysicalUpload({
+      uploadType: "shoe_box",
+      rawOcrText: "ADIDAS ART HQ6339",
+      expectedArticleNumber: "HQ6339",
+    });
+    const corroborated = evaluateAuthenticityRisk({
+      investigationId: "inv-1b",
+      listing: res.listing,
+      officialComparison: official,
+      sellerVerification: seller,
+      physicalUploads: [physOk],
+      sizeGuidance,
+    });
+    assert.equal(corroborated.outcome, "STRONG_SUPPORTING_EVIDENCE");
   });
 
   it("3. Genuine product sold by independent reseller is NOT flagged counterfeit", async () => {
@@ -194,5 +212,67 @@ describe("FITLY Authenticity Intelligence Suite", () => {
 
     assert.ok(await authenticityRepository.getInvestigationForUser("inv-isolated-1", "user-1"));
     assert.equal(await authenticityRepository.getInvestigationForUser("inv-isolated-1", "user-2"), null);
+  });
+
+  it("9. Title match with incorrect article number flags POTENTIAL_RISK_INDICATORS", async () => {
+    const res = await fetchMarketplaceListing({
+      url: "https://www.flipkart.com/adidas-ultraboost-light/p/itm-bad",
+      skipNetworkFetch: true,
+      manual: {
+        brandName: "Adidas",
+        productTitle: "Adidas Ultraboost Light Running Shoes",
+        articleNumber: "FAKE999",
+      },
+    });
+    const official = await discoverOfficialProduct(res.listing!);
+    const seller = await verifySeller(res.listing!);
+    const sizeGuidance = await getAuthenticitySizeGuidance({ userId: null, listing: res.listing! });
+    const report = evaluateAuthenticityRisk({
+      investigationId: "inv-bad-art",
+      listing: res.listing!,
+      officialComparison: official,
+      sellerVerification: seller,
+      sizeGuidance,
+    });
+    assert.equal(report.outcome, "POTENTIAL_RISK_INDICATORS");
+    assert.ok(report.warningsAndMissing.some((w) => w.includes("Article number discrepancy")));
+  });
+
+  it("10. Vision analysis validates images and returns unavailable when no vision key is set", async () => {
+    assert.equal(validateImageDataUrl("not-an-image").valid, false);
+    const tinyPng = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+    assert.equal(validateImageDataUrl(tinyPng).valid, true);
+
+    const prevOpenAI = process.env.OPENAI_API_KEY;
+    const prevGemini = process.env.GEMINI_API_KEY;
+    delete process.env.OPENAI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+
+    const vis = await analyzeProductImages({ domain: "footwear", purchasedImageDataUrl: tinyPng });
+    assert.equal(vis.status, "unavailable");
+
+    const ocr = await extractOcrFromImage(tinyPng);
+    assert.equal(ocr.status, "unavailable");
+
+    if (prevOpenAI) process.env.OPENAI_API_KEY = prevOpenAI;
+    if (prevGemini) process.env.GEMINI_API_KEY = prevGemini;
+  });
+
+  it("11. Redacts invoice PII and parses structured label fields", () => {
+    const redacted = redactInvoicePii("Customer: test@example.com Phone: +91 9876543210 PAN: ABCDE1234F ART: HQ6339");
+    assert.ok(!redacted.includes("test@example.com"));
+    assert.ok(!redacted.includes("9876543210"));
+    assert.ok(!redacted.includes("ABCDE1234F"));
+    const parsed = parseStructuredLabelFields("Adidas ART HQ6339 UK 9 Made in Vietnam");
+    assert.equal(parsed.brandName, "Adidas");
+    assert.equal(parsed.articleNumber, "HQ6339");
+  });
+
+  it("12. Official reference catalogue covers all 8 target brands", async () => {
+    const all = await authenticityRepository.listOfficialProducts();
+    const brands = new Set(all.map((p) => p.brandName));
+    for (const b of ["Adidas", "Nike", "Puma", "Reebok", "New Balance", "Levi's", "Zara", "H&M"]) {
+      assert.ok(brands.has(b), `Missing reference record for ${b}`);
+    }
   });
 });

@@ -10,7 +10,9 @@ import { verifySeller } from "@/lib/authenticity/sellerVerifier";
 import { getAuthenticitySizeGuidance } from "@/lib/authenticity/sizeBridge";
 import { evaluateAuthenticityRisk } from "@/lib/authenticity/riskEngine";
 import { evaluatePhysicalUpload } from "@/lib/authenticity/physicalVerifier";
-import { AuthenticityReport, PhysicalUploadVerification } from "@/lib/authenticity/types";
+import { analyzeProductImages, ImageAnalysisInput, VisionAnalysisResult } from "@/lib/authenticity/visionAnalyzer";
+import { extractOcrFromImage, OcrExtractionResult } from "@/lib/authenticity/ocrExtractor";
+import { AuthenticityReport, OfficialBrandProductRecord, PhysicalUploadVerification } from "@/lib/authenticity/types";
 
 export async function analyzeProductAuthenticityAction(input: {
   url: string;
@@ -114,4 +116,24 @@ export async function adminReviewAuthenticityAction(params: {
     status: params.status,
     notes: params.notes,
   });
+}
+
+export async function analyzeUploadedImagesAction(
+  input: ImageAnalysisInput
+): Promise<VisionAnalysisResult> {
+  return analyzeProductImages(input);
+}
+
+export async function extractOcrFromImageAction(
+  imageDataUrl: string
+): Promise<OcrExtractionResult> {
+  return extractOcrFromImage(imageDataUrl);
+}
+
+export async function adminAddOfficialProductAction(
+  input: Omit<OfficialBrandProductRecord, "id" | "lastVerifiedAt">
+): Promise<OfficialBrandProductRecord> {
+  const rec = await authenticityRepository.addOfficialProduct(input);
+  revalidatePath("/admin/authenticity");
+  return rec;
 }

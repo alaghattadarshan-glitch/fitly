@@ -142,7 +142,17 @@ export async function discoverOfficialProduct(
     listingArticle !== bestMatch.articleNumber.toLowerCase()
   ) {
     specDiffs.push(
-      `Article number discrepancy: listing "${listing.articleNumber}" vs. official "${bestMatch.articleNumber}".`
+      `Article number discrepancy: listing "${listing.articleNumber}" differs from official "${bestMatch.articleNumber}".`
+    );
+  }
+  if (
+    listingModel &&
+    bestMatch.modelNumber &&
+    listingModel !== bestMatch.modelNumber.toLowerCase() &&
+    !(listingArticle === listingModel && bestMatch.articleNumber?.toLowerCase() === bestMatch.modelNumber.toLowerCase())
+  ) {
+    specDiffs.push(
+      `Model number discrepancy: listing "${listing.modelNumber}" differs from official "${bestMatch.modelNumber}".`
     );
   }
 

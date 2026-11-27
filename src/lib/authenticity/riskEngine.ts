@@ -1,14 +1,9 @@
 /**
  * FITLY Evidence-Based Authenticity Risk Engine
  *
- * Aggregates independent evidence across product identity, official catalogue
- * match, specification consistency, seller authorization, and physical uploads.
- *
- * Internal Evidence Score (0-100):
- *  - Explicitly documented internal heuristic summarizing evidence weight.
- *  - NOT a statistically validated probability of physical authenticity.
- *  - Missing data is separated from contradicting evidence.
- *  - Never classifies a product as counterfeit solely because a seller is unauthorized.
+ * Enforces mandatory classification gates rather than relying on numerical
+ * score alone, separates seller-provided claims from independently verified
+ * evidence, and preserves full evidence provenance.
  */
 
 import {
@@ -39,50 +34,66 @@ export function evaluateAuthenticityRisk(params: {
   const warningsAndMissing: string[] = [];
 
   let score = 35; // Neutral baseline
+  const isListingSelfReported =
+    listing.retrievalStatus === "manual_only" || listing.retrievalStatus === "blocked_or_unavailable";
 
   // 1. Official product & article number match
   if (officialComparison.matchStatus === "exact_article_match" && officialComparison.matchedProduct) {
-    score += 30;
+    score += isListingSelfReported ? 20 : 30;
     evidenceItems.push({
       id: "ev-official-exact",
       dimension: "Official Catalogue & Article Match",
+      evidenceCategory: "product_identity",
       polarity: "supporting",
       summary: `Matches official ${officialComparison.matchedProduct.brandName} record (${officialComparison.matchedProduct.articleNumber || officialComparison.matchedProduct.modelNumber}).`,
       sourceName: officialComparison.matchedProduct.sourceName,
       sourceType: "official_catalogue",
       sourceUrl: officialComparison.matchedProduct.officialUrl,
       retrievedAt: now,
+      isOfficialSource: true,
+      isSellerSupplied: isListingSelfReported,
       verificationStatus: officialComparison.matchedProduct.verificationStatus,
+      confidenceAndLimitations: isListingSelfReported
+        ? "Identifier was supplied manually rather than retrieved directly from marketplace; physical label check recommended."
+        : "Matched against official reference catalogue.",
     });
   } else if (officialComparison.matchStatus === "partial_attribute_match" && officialComparison.matchedProduct) {
     score += 15;
     evidenceItems.push({
       id: "ev-official-partial",
       dimension: "Official Product Title Alignment",
+      evidenceCategory: "product_identity",
       polarity: "supporting",
       summary: `Partially matches official record "${officialComparison.matchedProduct.productName}", but exact article number was not confirmed.`,
       sourceName: officialComparison.matchedProduct.sourceName,
       sourceType: "official_catalogue",
       sourceUrl: officialComparison.matchedProduct.officialUrl,
       retrievedAt: now,
+      isOfficialSource: true,
+      isSellerSupplied: isListingSelfReported,
       verificationStatus: "unverified",
+      confidenceAndLimitations: "Title alignment alone is insufficient; verify the exact article/model code.",
     });
   } else {
     warningsAndMissing.push("No exact official brand catalogue record was matched for the supplied identifiers.");
     evidenceItems.push({
       id: "ev-official-missing",
       dimension: "Official Catalogue Match",
+      evidenceCategory: "product_identity",
       polarity: "missing",
       summary: "No matching official catalogue record found. Absence of a match does not prove a counterfeit item.",
       sourceName: "FITLY Official Reference Catalogue",
       sourceType: "official_catalogue",
       sourceUrl: null,
       retrievedAt: now,
+      isOfficialSource: true,
+      isSellerSupplied: false,
       verificationStatus: "unverified",
+      confidenceAndLimitations: "Catalogue coverage is limited to verified reference records.",
     });
   }
 
-  // 2. Specification & colourway discrepancies
+  // 2. Specification, article/model, & colourway discrepancies
   if (officialComparison.specificationDifferences.length > 0) {
     score -= 20;
     for (const diff of officialComparison.specificationDifferences) {
@@ -90,30 +101,38 @@ export function evaluateAuthenticityRisk(params: {
       evidenceItems.push({
         id: `ev-diff-${evidenceItems.length}`,
         dimension: "Specification Consistency",
+        evidenceCategory: "specification",
         polarity: "contradicting",
         summary: `FITLY identified a discrepancy that requires further verification: ${diff}`,
         sourceName: "FITLY Specification Comparator",
         sourceType: "official_catalogue",
         sourceUrl: officialComparison.matchedProduct?.officialUrl || null,
         retrievedAt: now,
+        isOfficialSource: true,
+        isSellerSupplied: false,
         verificationStatus: "disputed",
+        confidenceAndLimitations: "Regional editions or seasonal variants may explain colourway differences; verify article code.",
       });
     }
   }
 
-  // 3. Seller authorization evidence
+  // 3. Seller authorization evidence (kept separate from product authenticity)
   if (sellerVerification.classification === "AUTHORIZED_SELLER_VERIFIED") {
     score += 25;
     evidenceItems.push({
       id: "ev-seller-auth",
       dimension: "Seller Authorization",
+      evidenceCategory: "seller_authorization",
       polarity: "supporting",
       summary: sellerVerification.explanation,
       sourceName: sellerVerification.verificationSources[0]?.sourceName || "Authorized Seller Directory",
       sourceType: "authorized_seller_directory",
       sourceUrl: sellerVerification.verificationSources[0]?.sourceUrl || null,
       retrievedAt: now,
+      isOfficialSource: true,
+      isSellerSupplied: false,
       verificationStatus: "verified",
+      confidenceAndLimitations: "Authorized distributor status verified against brand directory.",
     });
   } else if (sellerVerification.classification === "SELLER_IDENTITY_VERIFIED_AUTH_UNKNOWN") {
     score += 5;
@@ -121,31 +140,40 @@ export function evaluateAuthenticityRisk(params: {
     evidenceItems.push({
       id: "ev-seller-unknown",
       dimension: "Seller Authorization",
+      evidenceCategory: "seller_authorization",
       polarity: "unverified_claim",
       summary: sellerVerification.explanation,
       sourceName: listing.marketplaceLabel,
       sourceType: "marketplace_listing",
       sourceUrl: listing.listingUrl,
       retrievedAt: now,
+      isOfficialSource: false,
+      isSellerSupplied: true,
       verificationStatus: "unverified",
+      confidenceAndLimitations: "Independent resellers may sell genuine goods; marketplace fulfillment badges do not prove brand authorization.",
     });
   } else {
     warningsAndMissing.push("Seller identity or authorization information is missing or insufficient.");
     evidenceItems.push({
       id: "ev-seller-missing",
       dimension: "Seller Identity",
+      evidenceCategory: "seller_authorization",
       polarity: "missing",
       summary: sellerVerification.explanation,
       sourceName: listing.marketplaceLabel,
       sourceType: "marketplace_listing",
       sourceUrl: listing.listingUrl,
       retrievedAt: now,
+      isOfficialSource: false,
+      isSellerSupplied: true,
       verificationStatus: "unverified",
+      confidenceAndLimitations: "Seller details were not available from the listing.",
     });
   }
 
   // 4. Physical upload / OCR mismatch flags
   let physicalMismatchCount = 0;
+  let physicalCorroborationCount = 0;
   for (const upload of physicalUploads) {
     if (upload.mismatchFlags.length > 0) {
       physicalMismatchCount += upload.mismatchFlags.length;
@@ -155,32 +183,40 @@ export function evaluateAuthenticityRisk(params: {
         evidenceItems.push({
           id: `ev-phys-${evidenceItems.length}`,
           dimension: "Physical Label / OCR Comparison",
+          evidenceCategory: "physical_label",
           polarity: "contradicting",
           summary: flag,
           sourceName: `User Upload (${upload.uploadType})`,
           sourceType: "user_physical_upload",
           sourceUrl: null,
           retrievedAt: upload.createdAt,
+          isOfficialSource: false,
+          isSellerSupplied: false,
           verificationStatus: "disputed",
+          confidenceAndLimitations: "OCR extraction can misread worn or creased labels; review and edit extracted text.",
         });
       }
     } else if (upload.extractedArticleNumber || upload.extractedModelNumber) {
+      physicalCorroborationCount++;
       score += 10;
       evidenceItems.push({
         id: `ev-phys-ok-${evidenceItems.length}`,
         dimension: "Physical Label / OCR Comparison",
+        evidenceCategory: "physical_label",
         polarity: "supporting",
         summary: `Physical upload (${upload.uploadType}) identifier ${upload.extractedArticleNumber || upload.extractedModelNumber} aligns with listing.`,
         sourceName: `User Upload (${upload.uploadType})`,
         sourceType: "user_physical_upload",
         sourceUrl: null,
         retrievedAt: upload.createdAt,
+        isOfficialSource: false,
+        isSellerSupplied: false,
         verificationStatus: "verified",
+        confidenceAndLimitations: "Corroborates physical label identifier; does not guarantee manufacturing origin on its own.",
       });
     }
   }
 
-  // 5. Missing listing retrieval warning
   if (listing.retrievalStatus === "blocked_or_unavailable") {
     warningsAndMissing.push(listing.retrievalNote);
   }
@@ -188,10 +224,15 @@ export function evaluateAuthenticityRisk(params: {
   const clampedScore = Math.max(0, Math.min(100, Math.round(score)));
   const contradictingCount = evidenceItems.filter((e) => e.polarity === "contradicting").length;
 
+  // MANDATORY CLASSIFICATION GATES (never rely on numerical score alone)
   let outcome: AuthenticityAssessmentOutcome;
   let outcomeHeadline: string;
 
-  if (contradictingCount >= 2 || (contradictingCount >= 1 && physicalMismatchCount >= 1 && officialComparison.matchStatus !== "exact_article_match")) {
+  const hasIndependentProductCorroboration =
+    officialComparison.matchStatus === "exact_article_match" &&
+    (!isListingSelfReported || physicalCorroborationCount > 0);
+
+  if (contradictingCount >= 2 || (contradictingCount >= 1 && physicalMismatchCount >= 1)) {
     outcome = "STRONG_COUNTERFEIT_INDICATORS";
     outcomeHeadline = "Strong Counterfeit / Misrepresentation Indicators Detected — Requires Review";
   } else if (contradictingCount >= 1) {
@@ -201,7 +242,7 @@ export function evaluateAuthenticityRisk(params: {
     outcome = "INSUFFICIENT_EVIDENCE";
     outcomeHeadline = "Insufficient Evidence — Unable to Establish a Reliable Conclusion";
   } else if (
-    officialComparison.matchStatus === "exact_article_match" &&
+    hasIndependentProductCorroboration &&
     sellerVerification.classification === "AUTHORIZED_SELLER_VERIFIED"
   ) {
     outcome = "STRONG_SUPPORTING_EVIDENCE";
@@ -214,7 +255,7 @@ export function evaluateAuthenticityRisk(params: {
     outcomeHeadline = "Partial Supporting Evidence — Some Verification Details Missing";
   } else {
     outcome = "INSUFFICIENT_EVIDENCE";
-    outcomeHeadline = "Insufficient Evidence — Provide Article Number or Seller Details";
+    outcomeHeadline = "Insufficient Evidence — Official Catalogue Match Not Established";
   }
 
   const verifiedSummary = evidenceItems.filter((e) => e.polarity === "supporting").map((e) => e.summary);
@@ -230,7 +271,7 @@ export function evaluateAuthenticityRisk(params: {
     evidenceItems,
     internalEvidenceScore: clampedScore,
     scoreMethodologyNote:
-      "Internal Evidence Score (0–100) reflects weighted deterministic checks across official identifier match, spec consistency, seller authorization, and physical label alignment. It is NOT a statistically validated probability of physical authenticity.",
+      "Internal Evidence Score (0–100) reflects weighted deterministic checks across official identifier match, spec consistency, seller authorization, and physical label alignment. Classification gates prevent uncorroborated seller text or image similarity alone from establishing strong authenticity.",
     outcome,
     outcomeHeadline,
     warningsAndMissing,

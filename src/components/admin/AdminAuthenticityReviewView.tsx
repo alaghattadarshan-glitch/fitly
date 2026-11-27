@@ -2,8 +2,8 @@
 
 import React, { useState, useTransition } from "react";
 import { StoredInvestigation } from "@/lib/db/repositories/authenticityRepository";
-import { adminReviewAuthenticityAction } from "@/app/actions/authenticityActions";
-import { ShieldAlert, CheckCircle2, XCircle } from "lucide-react";
+import { adminReviewAuthenticityAction, adminAddOfficialProductAction } from "@/app/actions/authenticityActions";
+import { ShieldAlert, CheckCircle2, XCircle, Plus } from "lucide-react";
 
 export function AdminAuthenticityReviewView({
   initialInvestigations,
@@ -11,7 +11,39 @@ export function AdminAuthenticityReviewView({
   initialInvestigations: StoredInvestigation[];
 }) {
   const [items, setItems] = useState<StoredInvestigation[]>(initialInvestigations);
+  const [brandName, setBrandName] = useState("");
+  const [productName, setProductName] = useState("");
+  const [articleNumber, setArticleNumber] = useState("");
+  const [officialUrl, setOfficialUrl] = useState("");
+  const [addedMsg, setAddedMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  function handleAddOfficial(e: React.FormEvent) {
+    e.preventDefault();
+    if (!brandName.trim() || !productName.trim()) return;
+    startTransition(async () => {
+      const created = await adminAddOfficialProductAction({
+        brandName: brandName.trim(),
+        productName: productName.trim(),
+        category: "Apparel / Footwear",
+        productDomain: "clothing",
+        modelNumber: articleNumber.trim() || null,
+        articleNumber: articleNumber.trim() || null,
+        manufacturerSku: null,
+        colourway: null,
+        specifications: {},
+        officialUrl: officialUrl.trim(),
+        officialImageUrl: null,
+        sourceName: "Admin Verified Official Record",
+        verificationStatus: "verified",
+      });
+      setAddedMsg(`Added verified official record: ${created.brandName} ${created.productName}`);
+      setBrandName("");
+      setProductName("");
+      setArticleNumber("");
+      setOfficialUrl("");
+    });
+  }
 
   function handleReview(investigationId: string, status: "verified" | "disputed") {
     startTransition(async () => {
@@ -36,6 +68,54 @@ export function AdminAuthenticityReviewView({
           Review investigations with conflicting identifiers, mismatched article numbers, or strong counterfeit indicators.
         </p>
       </div>
+
+      {/* Add Official Brand Product Record */}
+      <form onSubmit={handleAddOfficial} className="bg-white border border-[#E8E4DC] rounded-xl p-6 space-y-4">
+        <h2 className="text-sm font-bold text-[#141413] flex items-center gap-1.5">
+          <Plus className="w-4 h-4 text-[#967046]" />
+          <span>Add Verified Official Brand Product</span>
+        </h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <input
+            type="text"
+            required
+            value={brandName}
+            onChange={(e) => setBrandName(e.target.value)}
+            placeholder="Brand (e.g. Adidas)"
+            className="px-3 py-2 rounded-md border border-[#E8E4DC] text-xs"
+          />
+          <input
+            type="text"
+            required
+            value={productName}
+            onChange={(e) => setProductName(e.target.value)}
+            placeholder="Official Product Name"
+            className="px-3 py-2 rounded-md border border-[#E8E4DC] text-xs"
+          />
+          <input
+            type="text"
+            value={articleNumber}
+            onChange={(e) => setArticleNumber(e.target.value)}
+            placeholder="Article / Model Number"
+            className="px-3 py-2 rounded-md border border-[#E8E4DC] text-xs font-mono"
+          />
+          <input
+            type="url"
+            value={officialUrl}
+            onChange={(e) => setOfficialUrl(e.target.value)}
+            placeholder="Official Brand URL"
+            className="px-3 py-2 rounded-md border border-[#E8E4DC] text-xs"
+          />
+        </div>
+        <button
+          type="submit"
+          disabled={isPending}
+          className="px-4 py-2 rounded-md bg-[#141413] text-white text-xs font-semibold cursor-pointer"
+        >
+          Save Verified Official Record
+        </button>
+        {addedMsg && <p className="text-xs text-emerald-700">{addedMsg}</p>}
+      </form>
 
       {items.length === 0 ? (
         <div className="bg-white border border-dashed border-[#E8E4DC] rounded-xl p-10 text-center text-xs text-[#78716C]">

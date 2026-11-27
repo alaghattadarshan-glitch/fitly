@@ -111,9 +111,18 @@ export type EvidencePolarity =
   | "unverified_claim"
   | "warning";
 
+export type EvidenceCategory =
+  | "product_identity"
+  | "specification"
+  | "visual_comparison"
+  | "seller_authorization"
+  | "physical_label"
+  | "warranty_invoice";
+
 export interface AuthenticityEvidenceItem {
   id: string;
   dimension: string;
+  evidenceCategory: EvidenceCategory;
   polarity: EvidencePolarity;
   summary: string;
   sourceName: string;
@@ -123,10 +132,14 @@ export interface AuthenticityEvidenceItem {
     | "authorized_seller_directory"
     | "marketplace_listing"
     | "user_physical_upload"
+    | "vision_ai"
     | "independent";
   sourceUrl: string | null;
   retrievedAt: string;
+  isOfficialSource: boolean;
+  isSellerSupplied: boolean;
   verificationStatus: "verified" | "unverified" | "disputed";
+  confidenceAndLimitations: string;
 }
 
 export type AuthenticityAssessmentOutcome =

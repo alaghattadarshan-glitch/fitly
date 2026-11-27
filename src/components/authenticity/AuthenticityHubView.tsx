@@ -4,8 +4,11 @@ import React, { useState, useTransition } from "react";
 import {
   analyzeProductAuthenticityAction,
   submitPhysicalVerificationAction,
+  analyzeUploadedImagesAction,
+  extractOcrFromImageAction,
 } from "@/app/actions/authenticityActions";
 import { AuthenticityReport, PhysicalUploadVerification } from "@/lib/authenticity/types";
+import { VisionAnalysisResult } from "@/lib/authenticity/visionAnalyzer";
 import { StoredInvestigation } from "@/lib/db/repositories/authenticityRepository";
 import {
   ShieldCheck,
@@ -47,12 +50,39 @@ export function AuthenticityHubView({ initialHistory, isAuthenticated }: Authent
   const [history, setHistory] = useState<StoredInvestigation[]>(initialHistory);
   const [error, setError] = useState<string | null>(null);
 
-  // Physical second-stage upload state
+  // Physical second-stage upload & Vision/OCR state
   const [uploadType, setUploadType] = useState<PhysicalUploadVerification["uploadType"]>("shoe_box");
   const [rawOcrText, setRawOcrText] = useState("");
   const [correctedOcrText, setCorrectedOcrText] = useState("");
+  const [visionResult, setVisionResult] = useState<VisionAnalysisResult | null>(null);
+  const [ocrStatusNote, setOcrStatusNote] = useState<string | null>(null);
 
   const [isPending, startTransition] = useTransition();
+
+  function handleImageFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file || !report) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === "string" ? reader.result : "";
+      if (!dataUrl) return;
+      startTransition(async () => {
+        const [vis, ocr] = await Promise.all([
+          analyzeUploadedImagesAction({
+            domain: report.listing.productDomain,
+            purchasedImageDataUrl: dataUrl,
+          }),
+          extractOcrFromImageAction(dataUrl),
+        ]);
+        setVisionResult(vis);
+        setOcrStatusNote(ocr.note);
+        if (ocr.sanitizedText) {
+          setRawOcrText(ocr.sanitizedText);
+        }
+      });
+    };
+    reader.readAsDataURL(file);
+  }
 
   function handleAnalyze(e: React.FormEvent) {
     e.preventDefault();
@@ -354,6 +384,34 @@ export function AuthenticityHubView({ initialHistory, isAuthenticated }: Authent
             </div>
           </div>
 
+          {/* Evidence Provenance Breakdown */}
+          <div className="bg-white border border-[#E8E3D9] rounded-xl p-6 space-y-4">
+            <h3 className="text-base font-serif font-bold text-[#141413]">
+              Evidence Provenance &amp; Verification Status
+            </h3>
+            <div className="space-y-2.5">
+              {report.evidenceItems.map((ev) => (
+                <div key={ev.id} className="p-3.5 rounded-lg bg-[#FAF8F5] border border-[#E8E3D9] space-y-1.5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-[#141413]">{ev.dimension}</span>
+                    <div className="flex flex-wrap gap-1.5 font-mono text-[10px] uppercase">
+                      <span className="px-2 py-0.5 rounded-sm bg-white border border-[#E8E3D9]">
+                        {ev.polarity.replace(/_/g, " ")}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-sm bg-white border border-[#E8E3D9]">
+                        {ev.isOfficialSource ? "Official Source" : ev.isSellerSupplied ? "Seller-Supplied" : "User / Independent"}
+                      </span>
+                    </div>
+                  </div>
+                  <p className="text-[#48443F]">{ev.summary}</p>
+                  <p className="text-[11px] text-[#78716C]">
+                    Source: {ev.sourceName} &middot; {ev.confidenceAndLimitations}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+
           {/* Warnings & Second-Stage Physical Verification */}
           {report.warningsAndMissing.length > 0 && (
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-5 space-y-2 text-xs text-amber-950">
@@ -377,8 +435,29 @@ export function AuthenticityHubView({ initialHistory, isAuthenticated }: Authent
               </h3>
             </div>
             <p className="text-xs text-[#66615A]">
-              Paste OCR text from your shoe box, neck tag, or article label to check identifier alignment. You can edit OCR text to fix misreads.
+              Upload a product/box/label photograph for Vision + OCR analysis, or paste label text directly. You can edit OCR text to fix misreads.
             </p>
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-[#141413] block">
+                Upload Product / Label Photo (JPEG, PNG, WebP &le; 5MB)
+              </label>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleImageFileUpload}
+                className="block w-full text-xs text-[#5C574F] file:mr-3 file:py-2 file:px-4 file:rounded-md file:border file:border-[#E8E3D9] file:text-xs file:font-semibold file:bg-[#FAF8F5] file:text-[#141413]"
+              />
+              {visionResult && (
+                <div className="p-3 rounded-lg bg-[#FAF8F5] border border-[#E8E3D9] text-xs space-y-1">
+                  <span className="font-mono text-[10px] uppercase text-[#967046] block">
+                    Vision Analysis Status: {visionResult.status} ({visionResult.provider})
+                  </span>
+                  <p className="text-[#141413]">{visionResult.visualSimilaritySummary}</p>
+                  <p className="text-[11px] text-[#78716C]">{visionResult.cautionNotice}</p>
+                </div>
+              )}
+              {ocrStatusNote && <p className="text-[11px] text-[#78716C]">{ocrStatusNote}</p>}
+            </div>
             {!isAuthenticated ? (
               <p className="text-xs text-amber-800">Sign in to attach physical verification evidence privately to your account.</p>
             ) : (
