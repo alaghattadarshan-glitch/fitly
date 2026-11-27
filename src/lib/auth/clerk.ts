@@ -7,6 +7,7 @@
 
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { userRepository } from "@/lib/db/repositories/userRepository";
+import { getLocalSessionProfile } from "@/lib/auth/localSession";
 import { ProfileRow } from "@/lib/db/schema";
 import { logger } from "@/lib/observability/logger";
 import crypto from "crypto";
@@ -38,6 +39,19 @@ export function isClerkConfigured(): boolean {
  * Gracefully returns null if unauthenticated or Clerk is unconfigured in test mode.
  */
 export async function getCurrentUser(): Promise<AuthenticatedUser | null> {
+  // 1. Check signed Name + Password session cookie first
+  const localProfile = await getLocalSessionProfile();
+  if (localProfile) {
+    return {
+      userId: localProfile.id,
+      clerkUserId: localProfile.clerk_user_id || localProfile.username || localProfile.id,
+      email: localProfile.email,
+      fullName: localProfile.full_name || localProfile.username || null,
+      role: localProfile.role,
+      profile: localProfile,
+    };
+  }
+
   if (!isClerkConfigured()) {
     // Unconfigured environment (e.g. offline tests or local development without Clerk)
     return null;

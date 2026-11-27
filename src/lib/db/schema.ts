@@ -8,6 +8,8 @@
 export interface ProfileRow {
   id: string; // UUID
   clerk_user_id: string | null;
+  username?: string | null;
+  password_hash?: string | null;
   email: string | null;
   full_name: string | null;
   avatar_url: string | null;

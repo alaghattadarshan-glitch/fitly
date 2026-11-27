@@ -2,6 +2,8 @@ import React from "react";
 import { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/clerk";
+import { measurementRepository } from "@/lib/db/repositories/measurementRepository";
 import { BodyProfileView } from "@/components/profile/BodyProfileView";
 import { MeasurementKey, BodyMeasurementsRecord } from "@/types";
 
@@ -19,12 +21,40 @@ export default async function BodyProfilePage() {
     !supabaseUrl.includes("placeholder")
   );
 
+  const authUser = await getCurrentUser();
   let initialMeasurements: Partial<Record<MeasurementKey, number | null>> | null = null;
   let rawRecord: BodyMeasurementsRecord | null = null;
   let lastUpdatedText: string | null = null;
   let measurementUnit: "cm" | "in" = "cm";
+  let isDemo = !isConfigured && !authUser;
 
-  if (isConfigured) {
+  if (authUser) {
+    isDemo = false;
+    const dbMeasurements = await measurementRepository.getMeasurementsByUserId(authUser.userId);
+    if (dbMeasurements) {
+      measurementUnit = dbMeasurements.measurement_unit as "cm" | "in";
+      initialMeasurements = {
+        height_cm: dbMeasurements.height_cm,
+        chest_cm: dbMeasurements.chest_cm,
+        waist_cm: dbMeasurements.waist_cm,
+        hips_cm: dbMeasurements.hips_cm,
+        shoulder_width_cm: dbMeasurements.shoulder_width_cm,
+        neck_cm: dbMeasurements.neck_cm,
+        upper_arm_cm: dbMeasurements.upper_arm_cm,
+        sleeve_length_cm: dbMeasurements.sleeve_length_cm,
+        inseam_cm: dbMeasurements.inseam_cm,
+        thigh_cm: dbMeasurements.thigh_cm,
+        outseam_cm: dbMeasurements.outseam_cm,
+        torso_length_cm: dbMeasurements.torso_length_cm ?? null,
+        weight_kg: dbMeasurements.weight_kg,
+      };
+      lastUpdatedText = new Date(dbMeasurements.updated_at).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      });
+    }
+  } else if (isConfigured) {
     const supabase = await createClient();
     const {
       data: { user },
@@ -116,7 +146,7 @@ export default async function BodyProfilePage() {
       rawRecord={rawRecord}
       lastUpdatedText={lastUpdatedText}
       initialUnit={measurementUnit}
-      isDemo={!isConfigured}
+      isDemo={isDemo}
     />
   );
 }

@@ -37,6 +37,76 @@ export const userRepository = {
     return null;
   },
 
+  async getProfileByUsername(username: string): Promise<ProfileRow | null> {
+    const normalized = username.trim().toLowerCase();
+    if (isNeonConfigured()) {
+      const rows = await query<ProfileRow>(
+        `SELECT * FROM public.profiles WHERE LOWER(username) = $1 LIMIT 1`,
+        [normalized]
+      );
+      return rows[0] || null;
+    }
+    for (const p of inMemoryProfiles.values()) {
+      if ((p.username || "").toLowerCase() === normalized) return p;
+    }
+    return null;
+  },
+
+  async createUsernameUser(params: {
+    username: string;
+    fullName: string;
+    passwordHash: string;
+  }): Promise<ProfileRow> {
+    const normalized = params.username.trim().toLowerCase();
+    if (isNeonConfigured()) {
+      const rows = await query<ProfileRow>(
+        `INSERT INTO public.profiles (username, full_name, password_hash, role, onboarding_completed)
+         VALUES ($1, $2, $3, 'shopper', true)
+         RETURNING *`,
+        [normalized, params.fullName.trim(), params.passwordHash]
+      );
+      return rows[0];
+    }
+
+    const id = `usr_${Math.random().toString(36).substring(2, 10)}`;
+    const now = new Date().toISOString();
+    const profile: ProfileRow = {
+      id,
+      clerk_user_id: null,
+      username: normalized,
+      password_hash: params.passwordHash,
+      email: null,
+      full_name: params.fullName.trim(),
+      avatar_url: null,
+      role: "shopper",
+      gender_preference: null,
+      country: null,
+      measurement_unit: "cm",
+      shopping_preferences: [],
+      fit_preferences: [],
+      onboarding_completed: true,
+      created_at: now,
+      updated_at: now,
+    };
+    inMemoryProfiles.set(id, profile);
+    return profile;
+  },
+
+  async updatePasswordHash(userId: string, passwordHash: string): Promise<boolean> {
+    if (isNeonConfigured()) {
+      await query(
+        `UPDATE public.profiles SET password_hash = $1, updated_at = now() WHERE id = $2`,
+        [passwordHash, userId]
+      );
+      return true;
+    }
+    const p = inMemoryProfiles.get(userId);
+    if (!p) return false;
+    p.password_hash = passwordHash;
+    p.updated_at = new Date().toISOString();
+    return true;
+  },
+
   async upsertProfileFromClerk(params: {
     clerkUserId: string;
     email?: string | null;

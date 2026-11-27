@@ -2,426 +2,197 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
-import {
-  Lock,
-  Mail,
-  User,
-  Eye,
-  EyeOff,
-  AlertCircle,
-  RefreshCw,
-  ArrowRight,
-} from "lucide-react";
-import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
-import { isValidEmail, validatePassword } from "@/lib/utils";
+import { Lock, User, Eye, EyeOff, AlertCircle, ArrowRight, Check } from "lucide-react";
+import { validatePassword } from "@/lib/utils";
+import { registerWithUsernameAction } from "@/app/actions/auth";
 
 export default function SignUpPage() {
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
+  const router = useRouter();
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [agreeTerms, setAgreeTerms] = useState(false);
-
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Email verification screen state
-  const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
-  const [resendLoading, setResendLoading] = useState(false);
-  const [resendCooldown, setResendCooldown] = useState(0);
-  const [resendFeedback, setResendFeedback] = useState<string | null>(null);
-
-  const configured = isSupabaseConfigured();
   const passwordCheck = validatePassword(password);
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-
-    // 1. Client-side validations
-    if (!fullName.trim()) {
-      setErrorMsg("Please enter your full name.");
-      return;
-    }
-
-    const trimmedEmail = email.trim();
-    if (!isValidEmail(trimmedEmail)) {
-      setErrorMsg("Please enter a valid email address.");
-      return;
-    }
-
-    if (!passwordCheck.isValid) {
-      setErrorMsg("Password does not meet all security requirements.");
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      setErrorMsg("Passwords do not match.");
-      return;
-    }
-
-    if (!agreeTerms) {
-      setErrorMsg("You must agree to the Terms and Conditions and Privacy Policy.");
-      return;
-    }
-
-    if (!configured) {
-      setErrorMsg(
-        "Supabase credentials are not configured in .env.local. Please configure NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to register live accounts."
-      );
-      return;
-    }
-
     setLoading(true);
 
     try {
-      const supabase = createClient();
-      const redirectUrl = `${window.location.origin}/auth/callback?next=/onboarding`;
-
-      const { data, error } = await supabase.auth.signUp({
-        email: trimmedEmail,
-        password: password,
-        options: {
-          data: {
-            full_name: fullName.trim(),
-          },
-          emailRedirectTo: redirectUrl,
-        },
+      const res = await registerWithUsernameAction({
+        username,
+        password,
+        confirmPassword,
+        agreeTerms,
       });
 
-      if (error) {
-        setErrorMsg(error.message);
+      if (!res.success) {
+        setErrorMsg(res.error || "Unable to create account.");
         setLoading(false);
         return;
       }
 
-      // Check for duplicate account where identities array is empty
-      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-        setErrorMsg("An account with this email address already exists. Please sign in instead.");
-        setLoading(false);
-        return;
-      }
-
-      // Registration succeeded; display email verification screen
-      setRegisteredEmail(trimmedEmail);
-      setResendCooldown(60);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Registration failed. Please try again.";
-      setErrorMsg(msg);
-    } finally {
+      router.push(res.redirectTo || "/dashboard/body-profile/edit");
+      router.refresh();
+    } catch {
+      setErrorMsg("An unexpected error occurred while creating your account.");
       setLoading(false);
     }
   };
 
-  const handleResendVerification = async () => {
-    if (!registeredEmail || resendCooldown > 0) return;
-    setResendLoading(true);
-    setResendFeedback(null);
-    setErrorMsg(null);
-
-    try {
-      const supabase = createClient();
-      const redirectUrl = `${window.location.origin}/auth/callback?next=/onboarding`;
-      const { error } = await supabase.auth.resend({
-        type: "signup",
-        email: registeredEmail,
-        options: {
-          emailRedirectTo: redirectUrl,
-        },
-      });
-
-      if (error) {
-        setErrorMsg(error.message);
-      } else {
-        setResendFeedback("Verification email resent successfully. Please check your inbox.");
-        setResendCooldown(60);
-      }
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to resend verification email.";
-      setErrorMsg(msg);
-    } finally {
-      setResendLoading(false);
-    }
-  };
-
   return (
-    <div className="min-h-[85vh] flex items-center justify-center bg-[#FAF8F5] py-16 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full bg-white p-8 sm:p-10 rounded-2xl border border-[#E8E3D9] shadow-xs">
-        {/* Header */}
-        <div className="text-center space-y-3 mb-6">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 group focus:outline-none"
-          >
-            <div className="w-8 h-8 rounded-sm bg-[#141413] flex items-center justify-center text-[#FAF8F5] font-serif font-bold text-lg">
-              F
-            </div>
-            <span className="font-serif text-xl tracking-[0.2em] font-bold text-[#141413] uppercase">
-              FITLY
-            </span>
-          </Link>
-
-          <h1 className="text-2xl font-serif font-bold text-[#141413]">
-            {registeredEmail ? "Verify Your Email" : "Create Your Account"}
+    <div className="min-h-[85vh] flex items-center justify-center bg-[#FAF8F5] px-4 py-12">
+      <div className="w-full max-w-md bg-white border border-[#E8E3D9] rounded-xl p-6 sm:p-8 shadow-xs space-y-6">
+        <div className="space-y-2 text-center">
+          <span className="text-[11px] font-mono uppercase tracking-[0.2em] text-[#967046] block">
+            Create FITLY Profile
+          </span>
+          <h1 className="text-2xl sm:text-3xl font-serif font-bold text-[#141413]">
+            Register with Name &amp; Password
           </h1>
-          <p className="text-xs text-[#78716C] max-w-sm mx-auto">
-            {registeredEmail
-              ? "We have dispatched a confirmation link to finalize your universal fit profile."
-              : "Measure once. Unlock accurate clothing sizes across every brand."}
+          <p className="text-xs sm:text-sm text-[#66615A]">
+            No email or Gmail required. Choose a unique name to save your universal body measurements.
           </p>
         </div>
 
-        {/* Supabase unconfigured diagnostic notice */}
-        {!configured && !registeredEmail && (
-          <div className="mb-6 p-3.5 bg-[#FEF3C7] border border-[#FDE68A] rounded-xl text-xs text-[#92400E] flex items-start gap-2.5">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#B45309]" />
-            <div>
-              <span className="font-semibold block text-[#78350F]">
-                Supabase Configuration Required
-              </span>
-              <span>
-                To register real accounts and send verification emails, copy `.env.example` to `.env.local` and configure your Supabase URL and Anon Key.
-              </span>
-            </div>
-          </div>
-        )}
-
-        {/* Global Error Banner */}
         {errorMsg && (
-          <div className="mb-6 p-3.5 bg-[#FEE2E2] border border-[#FCA5A5] rounded-xl text-xs text-[#B91C1C] flex items-start gap-2.5">
+          <div className="p-3.5 rounded-lg bg-[#FAF0EE] border border-[#F5D8D4] text-[#A04030] text-xs flex items-start gap-2">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span className="leading-relaxed">{errorMsg}</span>
+            <span>{errorMsg}</span>
           </div>
         )}
 
-        {/* Email Verification State */}
-        {registeredEmail ? (
-          <div className="text-center py-4 space-y-6">
-            <div className="w-14 h-14 rounded-full bg-[#E8F5E9] text-[#2E7D32] flex items-center justify-center mx-auto shadow-2xs">
-              <Mail className="w-7 h-7" />
-            </div>
-
-            <div className="space-y-2">
-              <h2 className="text-lg font-serif font-bold text-[#141413]">
-                Check Your Inbox
-              </h2>
-              <p className="text-xs text-[#66615A] leading-relaxed">
-                We sent a verification link to: <br />
-                <strong className="text-[#141413] font-semibold">{registeredEmail}</strong>
-              </p>
-              <p className="text-xs text-[#888279] pt-1">
-                Click the confirmation link in the email to activate your account and start your onboarding wizard.
-              </p>
-            </div>
-
-            {resendFeedback && (
-              <div className="p-3 bg-[#E8F5E9] border border-[#C8E6C9] rounded-lg text-xs text-[#2E7D32]">
-                {resendFeedback}
-              </div>
-            )}
-
-            <div className="pt-2 space-y-3">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="w-full text-xs"
-                disabled={resendCooldown > 0 || resendLoading}
-                onClick={handleResendVerification}
-              >
-                <RefreshCw className="w-3.5 h-3.5 mr-1" />
-                {resendCooldown > 0
-                  ? `Resend available in ${resendCooldown}s`
-                  : "Resend Verification Email"}
-              </Button>
-
-              <div className="pt-2">
-                <Link
-                  href="/login"
-                  className="text-xs font-semibold text-[#141413] underline hover:text-[#967046] transition-colors"
-                >
-                  Already verified? Sign In &rarr;
-                </Link>
-              </div>
-            </div>
-          </div>
-        ) : (
-          /* Registration Form */
-          <form onSubmit={handleRegister} className="space-y-4">
-            {/* Full Name */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-[#48443F]">
-                Full Name *
-              </label>
-              <div className="relative">
-                <User className="w-4 h-4 text-[#888279] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="e.g. Alex Morgan"
-                  className="w-full pl-10 pr-3.5 py-2.5 text-xs bg-[#FAF8F5] border border-[#E8E3D9] rounded-lg text-[#141413] focus:outline-none focus:border-[#141413]"
-                />
-              </div>
-            </div>
-
-            {/* Email Address */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-[#48443F]">
-                Email Address *
-              </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-[#888279] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@domain.com"
-                  className="w-full pl-10 pr-3.5 py-2.5 text-xs bg-[#FAF8F5] border border-[#E8E3D9] rounded-lg text-[#141413] focus:outline-none focus:border-[#141413]"
-                />
-              </div>
-            </div>
-
-            {/* Password */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-[#48443F]">
-                Password *
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-[#888279] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type={showPassword ? "text" : "password"}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;"
-                  className="w-full pl-10 pr-10 py-2.5 text-xs bg-[#FAF8F5] border border-[#E8E3D9] rounded-lg text-[#141413] focus:outline-none focus:border-[#141413]"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#888279] hover:text-[#141413] focus:outline-none"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-
-              {/* Security Requirements live indicator */}
-              {password && (
-                <div className="p-2.5 bg-[#FAF8F5] rounded-lg border border-[#E8E3D9] space-y-1 mt-1.5">
-                  <span className="text-[10px] uppercase font-semibold text-[#888279] tracking-wider block">
-                    Password Strength:
-                  </span>
-                  <div className="grid grid-cols-2 gap-1 text-[11px]">
-                    <span className={passwordCheck.hasMinLength ? "text-[#2E7D32]" : "text-[#888279]"}>
-                      &bull; 8+ characters
-                    </span>
-                    <span className={passwordCheck.hasUpperCase ? "text-[#2E7D32]" : "text-[#888279]"}>
-                      &bull; 1 Uppercase
-                    </span>
-                    <span className={passwordCheck.hasLowerCase ? "text-[#2E7D32]" : "text-[#888279]"}>
-                      &bull; 1 Lowercase
-                    </span>
-                    <span className={passwordCheck.hasNumber ? "text-[#2E7D32]" : "text-[#888279]"}>
-                      &bull; 1 Number
-                    </span>
-                    <span className={passwordCheck.hasSpecialChar ? "text-[#2E7D32]" : "text-[#888279]"}>
-                      &bull; 1 Special character
-                    </span>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Confirm Password */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-[#48443F]">
-                Confirm Password *
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-[#888279] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type={showConfirmPassword ? "text" : "password"}
-                  required
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;"
-                  className="w-full pl-10 pr-10 py-2.5 text-xs bg-[#FAF8F5] border border-[#E8E3D9] rounded-lg text-[#141413] focus:outline-none focus:border-[#141413]"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#888279] hover:text-[#141413] focus:outline-none"
-                  aria-label={showConfirmPassword ? "Hide password" : "Show password"}
-                >
-                  {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-              {confirmPassword && password !== confirmPassword && (
-                <p className="text-[11px] text-[#B91C1C]">Passwords do not match</p>
-              )}
-            </div>
-
-            {/* Agreement Checkbox */}
-            <div className="pt-2 flex items-start gap-2.5">
+        <form onSubmit={handleRegister} className="space-y-4">
+          <div className="space-y-1.5">
+            <label htmlFor="signup-username" className="text-xs font-semibold text-[#141413] block">
+              Name / Username *
+            </label>
+            <div className="relative">
+              <User className="w-4 h-4 text-[#888279] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
-                id="terms"
-                type="checkbox"
+                id="signup-username"
+                type="text"
                 required
-                checked={agreeTerms}
-                onChange={(e) => setAgreeTerms(e.target.checked)}
-                className="mt-0.5 w-4 h-4 rounded border-[#E8E3D9] accent-[#141413] cursor-pointer"
+                autoComplete="username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="e.g. darshan_fit"
+                className="w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded-lg border border-[#E8E3D9] bg-[#FAF8F5] text-sm text-[#141413] placeholder-[#A8A29E] focus:outline-none focus:border-[#141413]"
               />
-              <label htmlFor="terms" className="text-xs text-[#66615A] leading-relaxed cursor-pointer">
-                I agree to the{" "}
-                <Link
-                  href="/terms"
-                  target="_blank"
-                  className="text-[#141413] underline font-medium hover:text-[#967046]"
-                >
-                  Terms and Conditions
-                </Link>{" "}
-                and acknowledge the{" "}
-                <Link
-                  href="/privacy"
-                  target="_blank"
-                  className="text-[#141413] underline font-medium hover:text-[#967046]"
-                >
-                  Privacy Policy
-                </Link>
-                .
-              </label>
             </div>
+            <p className="text-[11px] text-[#78716C]">
+              3–30 characters (letters, numbers, _, ., -). Must be unique.
+            </p>
+          </div>
 
-            <Button
-              type="submit"
-              variant="primary"
-              className="w-full py-2.5 text-xs mt-2"
-              disabled={loading}
-            >
-              {loading ? "Creating Account..." : "Create Universal Account"}
-              <ArrowRight className="w-3.5 h-3.5 ml-1" />
-            </Button>
-          </form>
-        )}
+          <div className="space-y-1.5">
+            <label htmlFor="signup-password" className="text-xs font-semibold text-[#141413] block">
+              Password *
+            </label>
+            <div className="relative">
+              <Lock className="w-4 h-4 text-[#888279] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                id="signup-password"
+                type={showPassword ? "text" : "password"}
+                required
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Create a strong password"
+                className="w-full min-h-[44px] pl-10 pr-11 py-2.5 rounded-lg border border-[#E8E3D9] bg-[#FAF8F5] text-sm text-[#141413] focus:outline-none focus:border-[#141413]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-[#78716C] hover:text-[#141413]"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 pt-1 text-[11px] text-[#78716C]">
+              <span className={passwordCheck.hasMinLength ? "text-emerald-700 flex items-center gap-1" : "flex items-center gap-1"}>
+                <Check className="w-3 h-3" /> 8+ characters
+              </span>
+              <span className={passwordCheck.hasUpperCase ? "text-emerald-700 flex items-center gap-1" : "flex items-center gap-1"}>
+                <Check className="w-3 h-3" /> Uppercase letter
+              </span>
+              <span className={passwordCheck.hasLowerCase ? "text-emerald-700 flex items-center gap-1" : "flex items-center gap-1"}>
+                <Check className="w-3 h-3" /> Lowercase letter
+              </span>
+              <span className={passwordCheck.hasNumber && passwordCheck.hasSpecialChar ? "text-emerald-700 flex items-center gap-1" : "flex items-center gap-1"}>
+                <Check className="w-3 h-3" /> Number &amp; symbol
+              </span>
+            </div>
+          </div>
 
-        {/* Footer */}
-        <div className="pt-6 mt-6 text-center text-xs text-[#78716C] border-t border-[#F0ECE4]">
-          Already have an account?{" "}
-          <Link
-            href="/login"
-            className="text-[#141413] font-semibold underline hover:text-[#967046]"
-          >
+          <div className="space-y-1.5">
+            <label htmlFor="signup-confirm" className="text-xs font-semibold text-[#141413] block">
+              Confirm Password *
+            </label>
+            <div className="relative">
+              <Lock className="w-4 h-4 text-[#888279] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                id="signup-confirm"
+                type={showConfirmPassword ? "text" : "password"}
+                required
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Re-enter your password"
+                className="w-full min-h-[44px] pl-10 pr-11 py-2.5 rounded-lg border border-[#E8E3D9] bg-[#FAF8F5] text-sm text-[#141413] focus:outline-none focus:border-[#141413]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-[#78716C] hover:text-[#141413]"
+                aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+              >
+                {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+
+          <label className="flex items-start gap-2.5 text-xs text-[#5C574F] cursor-pointer pt-1">
+            <input
+              type="checkbox"
+              checked={agreeTerms}
+              onChange={(e) => setAgreeTerms(e.target.checked)}
+              className="mt-0.5 rounded border-[#D5CEC2]"
+            />
+            <span>
+              I agree to the{" "}
+              <Link href="/terms" className="underline text-[#141413]">
+                Terms
+              </Link>{" "}
+              and{" "}
+              <Link href="/privacy" className="underline text-[#141413]">
+                Privacy Policy
+              </Link>
+              .
+            </span>
+          </label>
+
+          <Button type="submit" disabled={loading} className="w-full justify-center" size="lg">
+            <span>{loading ? "Creating Profile..." : "Create Account & Enter Measurements"}</span>
+            <ArrowRight className="w-4 h-4" />
+          </Button>
+        </form>
+
+        <p className="text-center text-xs text-[#66615A] pt-2 border-t border-[#F0ECE4]">
+          Already have a FITLY account?{" "}
+          <Link href="/login" className="font-semibold text-[#141413] underline">
             Sign In
           </Link>
-        </div>
+        </p>
       </div>
     </div>
   );

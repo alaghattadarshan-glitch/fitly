@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/clerk";
 import { signOutAction } from "@/app/actions/auth";
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { LogOut, AlertCircle } from "lucide-react";
@@ -22,25 +23,27 @@ export default async function DashboardLayout({
       !supabaseUrl.includes("placeholder")
   );
 
+  const authUser = await getCurrentUser();
   let user = null;
-  let profile = null;
+  let profile: { full_name?: string | null; username?: string | null; onboarding_completed?: boolean } | null =
+    authUser?.profile ?? null;
 
-  if (isConfigured) {
+  if (!authUser && isConfigured) {
     const supabase = await createClient();
     const {
-      data: { user: authUser },
+      data: { user: supaUser },
     } = await supabase.auth.getUser();
 
-    if (!authUser) {
+    if (!supaUser) {
       redirect("/login?redirect_to=/dashboard");
     }
 
-    user = authUser;
+    user = supaUser;
 
     const { data: userProfile } = await supabase
       .from("profiles")
       .select("*")
-      .eq("id", authUser.id)
+      .eq("id", supaUser.id)
       .single();
 
     profile = userProfile;
@@ -51,7 +54,9 @@ export default async function DashboardLayout({
   }
 
   const displayName =
+    authUser?.fullName ||
     profile?.full_name ||
+    profile?.username ||
     user?.user_metadata?.full_name ||
     user?.email?.split("@")[0] ||
     "Shopper";
