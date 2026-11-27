@@ -31,6 +31,8 @@ export async function saveBodyMeasurementsAction(
     confidence?: "unrated" | "verified" | "provisional";
     metadata?: Record<string, unknown>;
     scannerVersion?: string;
+    notes?: string;
+    categoryFitPreferences?: Record<string, string>;
   }
 ): Promise<SaveMeasurementsResult> {
   let userId: string | null = null;
@@ -58,7 +60,7 @@ export async function saveBodyMeasurementsAction(
     };
   }
 
-  const { unit, values, method = "manual", confidence = "unrated", metadata = {}, scannerVersion } = payload;
+  const { unit, values, method = "manual", confidence = "unrated", metadata = {}, scannerVersion, notes, categoryFitPreferences } = payload;
   const fieldErrors: Partial<Record<MeasurementKey, string>> = {};
 
   // Server-side validation for all submitted fields
@@ -84,7 +86,11 @@ export async function saveBodyMeasurementsAction(
     measurement_unit: unit,
     measurement_method: method,
     measurement_confidence: confidence,
-    measurement_metadata: (metadata as unknown) as Json,
+    measurement_metadata: ({
+      ...metadata,
+      ...(notes ? { notes } : {}),
+      ...(categoryFitPreferences ? { categoryFitPreferences } : {}),
+    } as unknown) as Json,
     scanner_version: scannerVersion || (method === "assisted" ? "fitly-cv-1.0" : null),
     last_scan_at: method === "assisted" ? new Date().toISOString() : null,
     measured_at: new Date().toISOString(),

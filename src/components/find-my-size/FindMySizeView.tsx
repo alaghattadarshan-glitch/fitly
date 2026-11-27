@@ -15,6 +15,7 @@ import {
 import { SUPPORTED_RETAILERS, SupportedRetailer } from "@/lib/products/urlSecurity";
 import { analyzeProductUrlAction } from "@/app/actions/productLinkActions";
 import { FitPreferenceKey } from "@/lib/sizing/recommendationTypes";
+import { CrossBrandComparisonPanel } from "./CrossBrandComparisonPanel";
 
 interface FindMySizeViewProps {
   isAuthenticated: boolean;
@@ -289,6 +290,9 @@ export function FindMySizeView({ isAuthenticated, initialUrl = "" }: FindMySizeV
           ))}
         </div>
       </div>
+
+      {/* Cross-Brand Size Intelligence & Custom Size Chart Analysis */}
+      <CrossBrandComparisonPanel />
 
       {/* Security & Provenance Banner */}
       <div className="p-4 bg-[#FAF8F5] border border-[#E8E3D9] rounded-xl flex items-start gap-3 text-[11px] text-[#66615A] leading-relaxed">

@@ -7,6 +7,9 @@ import {
   MeasurementKey,
   MeasurementUnit,
   AdditionalMeasurementKey,
+  FitCategoryKey,
+  CategoryFitLevel,
+  CategoryFitPreferences,
 } from "@/types";
 import {
   CORE_MEASUREMENT_KEYS,
@@ -33,12 +36,30 @@ import {
 interface MeasurementWizardProps {
   initialMetricValues: Partial<Record<MeasurementKey, number | null>> | null;
   initialUnit?: MeasurementUnit;
+  initialCategoryFitPreferences?: CategoryFitPreferences;
+  initialNotes?: string | null;
   isDemo?: boolean;
 }
+
+const FIT_CATEGORIES: { key: FitCategoryKey; label: string }[] = [
+  { key: "t-shirts", label: "T-shirts" },
+  { key: "shirts", label: "Shirts" },
+  { key: "hoodies", label: "Hoodies" },
+  { key: "jackets", label: "Jackets" },
+  { key: "jeans", label: "Jeans" },
+  { key: "trousers", label: "Trousers" },
+  { key: "shorts", label: "Shorts" },
+  { key: "dresses", label: "Dresses" },
+  { key: "other", label: "Other Garments" },
+];
+
+const FIT_LEVELS: CategoryFitLevel[] = ["Slim", "Regular", "Relaxed", "Oversized"];
 
 export function MeasurementWizard({
   initialMetricValues,
   initialUnit = "cm",
+  initialCategoryFitPreferences = {},
+  initialNotes = "",
   isDemo = false,
 }: MeasurementWizardProps) {
   const router = useRouter();
@@ -63,6 +84,10 @@ export function MeasurementWizard({
   });
 
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<MeasurementKey, string>>>({});
+  const [categoryFitPreferences, setCategoryFitPreferences] = useState<CategoryFitPreferences>(
+    initialCategoryFitPreferences
+  );
+  const [notes, setNotes] = useState<string>(initialNotes || "");
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -183,6 +208,8 @@ export function MeasurementWizard({
       const res = await saveBodyMeasurementsAction({
         unit,
         values: formInputs,
+        notes: notes.trim() || undefined,
+        categoryFitPreferences,
       });
 
       if (res.success) {
@@ -458,8 +485,20 @@ export function MeasurementWizard({
               {renderField("hips_cm", true)}
               {renderField("inseam_cm", false)}
               {renderField("thigh_cm", false)}
-              <div className="sm:col-span-2">
-                {renderField("outseam_cm", false)}
+              {renderField("outseam_cm", false)}
+              {renderField("torso_length_cm", false)}
+              <div className="sm:col-span-2 space-y-1.5">
+                <label className="text-xs font-semibold text-[#141413] flex items-center gap-1.5">
+                  <span>Optional Measurement Notes</span>
+                  <span className="text-[#8A857B] text-[10px] uppercase">Optional</span>
+                </label>
+                <textarea
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  rows={2}
+                  placeholder="e.g. Broad shoulders, prefer extra sleeve room, high-waisted trouser preference..."
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#E8E4DC] bg-white text-sm text-[#141413] placeholder-[#A8A29E] focus:outline-hidden focus:border-[#141413]"
+                />
               </div>
             </div>
           </div>
@@ -563,6 +602,67 @@ export function MeasurementWizard({
                 })}
               </div>
             </div>
+
+            {/* Category-Specific Fit Preferences */}
+            <div className="space-y-3 pt-4 border-t border-[#F0ECE1]">
+              <div className="space-y-1">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#967046]">
+                  Category-Specific Fit Preferences
+                </h3>
+                <p className="text-xs text-[#78716C]">
+                  Customize your preferred drape independently per garment category (e.g. Oversized T-shirts, Regular Trousers).
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {FIT_CATEGORIES.map((cat) => {
+                  const selected = categoryFitPreferences[cat.key] || "Regular";
+                  return (
+                    <div
+                      key={cat.key}
+                      className="p-3 rounded-xl border border-[#E8E4DC] bg-[#FAF8F5] space-y-2"
+                    >
+                      <span className="text-xs font-semibold text-[#141413] block">
+                        {cat.label}
+                      </span>
+                      <div className="grid grid-cols-4 gap-1">
+                        {FIT_LEVELS.map((lvl) => (
+                          <button
+                            key={lvl}
+                            type="button"
+                            onClick={() =>
+                              setCategoryFitPreferences((prev) => ({
+                                ...prev,
+                                [cat.key]: lvl,
+                              }))
+                            }
+                            className={`py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
+                              selected === lvl
+                                ? "bg-[#141413] text-white"
+                                : "bg-white text-[#5C574F] border border-[#E8E4DC] hover:border-[#141413]"
+                            }`}
+                          >
+                            {lvl}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Missing Measurement Reliability Notice */}
+            {!completionStats.isReadyForMatching && (
+              <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
+                <div>
+                  <p className="font-semibold">Missing Core Measurements Notice</p>
+                  <p className="mt-0.5 text-amber-800">
+                    Some core measurements are not entered yet. Recommendations for categories that depend on missing dimensions will be flagged as lower confidence. FITLY never invents missing measurements.
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
         )}
 

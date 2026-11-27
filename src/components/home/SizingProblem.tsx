@@ -6,31 +6,31 @@ export function SizingProblem() {
   const stats = [
     {
       icon: RefreshCcw,
-      stat: "38%",
-      label: "Average E-Commerce Apparel Return Rate",
+      stat: "24.4%",
+      label: "Online Apparel Return Rate (Coresight Research)",
       description:
-        "Over 70% of clothing returns are driven purely by incorrect sizing, poor drape, and fit mismatch.",
+        "53% of online apparel returns are driven by wrong size or poor fit—making sizing the #1 return trigger ahead of color or damage.",
     },
     {
       icon: AlertTriangle,
-      stat: "12 cm",
-      label: "Discrepancy in 'Size Medium' Across Brands",
+      stat: "8 cm+",
+      label: "Chest Variance in 'Size Medium' Tees",
       description:
-        "A Size M shirt in Zara has a chest circumference up to 12cm tighter than a Size M in US retail brands.",
+        "Published flat-lay charts show a Size M tee ranges from 104 cm circumference (ASKET / Colorful Standard) to 112 cm (KOTN) across independent brands.",
     },
     {
       icon: TrendingUp,
-      stat: "$212B",
-      label: "Annual Retail Losses from Size Returns",
+      stat: "$890B",
+      label: "Annual US Retail Returns (NRF & Happy Returns 2024)",
       description:
-        "Reverse logistics, restocking, and markdown write-offs devastate apparel retailer operating margins.",
+        "16.9% of total US retail sales were returned in 2024, with apparel reverse logistics, restocking, and markdowns eroding margins.",
     },
     {
       icon: Leaf,
       stat: "24M Tons",
-      label: "CO₂ Generated Annually by Return Shipping",
+      label: "CO₂ Generated Annually by Returns (Optoro)",
       description:
-        "Millions of ill-fitting garments end up discarded or incinerated due to the hidden environmental cost of return transit.",
+        "Optoro's Impact Report estimates 24 million metric tons of CO₂ and 9.5 billion lbs of US landfill waste each year from return transit and disposal.",
     },
   ];
 
@@ -87,7 +87,7 @@ export function SizingProblem() {
               The &ldquo;Bracket Ordering&rdquo; Trap
             </h3>
             <p className="text-sm text-[#57534E] leading-relaxed">
-              Tired of uncertainty, 43% of digital shoppers now order 2 to 3 sizes of the same garment intending to return the rest. FITLY replaces guesswork with mathematical certainty.
+              Tired of uncertainty, 58%–63% of digital shoppers admit to &ldquo;bracketing&rdquo;—ordering multiple sizes of the same garment intending to return what doesn&apos;t fit (Narvar / Optoro). FITLY replaces guesswork with mathematical certainty.
             </p>
           </div>
           <div className="shrink-0 text-center sm:text-right">

@@ -18,7 +18,8 @@ export type AdditionalMeasurementKey =
   | "sleeve_length_cm"
   | "inseam_cm"
   | "thigh_cm"
-  | "outseam_cm";
+  | "outseam_cm"
+  | "torso_length_cm";
 
 export type BiometricMeasurementKey = "weight_kg";
 
@@ -26,6 +27,30 @@ export type MeasurementKey =
   | CoreMeasurementKey
   | AdditionalMeasurementKey
   | BiometricMeasurementKey;
+
+export type FitCategoryKey =
+  | "t-shirts"
+  | "shirts"
+  | "hoodies"
+  | "jackets"
+  | "jeans"
+  | "trousers"
+  | "shorts"
+  | "dresses"
+  | "other";
+
+export type CategoryFitLevel = "Slim" | "Regular" | "Relaxed" | "Oversized";
+
+export type CategoryFitPreferences = Partial<Record<FitCategoryKey, CategoryFitLevel>>;
+
+export type DataQualityStatus =
+  | "verified"
+  | "retailer_supplied"
+  | "admin_approved"
+  | "user_supplied"
+  | "ai_extracted_pending_review"
+  | "incomplete"
+  | "outdated";
 
 export interface BodyMeasurementsRecord {
   id: string;
@@ -41,7 +66,9 @@ export interface BodyMeasurementsRecord {
   inseamCm: number | null;
   thighCm: number | null;
   outseamCm: number | null;
+  torsoLengthCm?: number | null;
   weightKg: number | null;
+  notes?: string | null;
   measurementUnit: MeasurementUnit;
   measurementMethod: "manual" | "garment_ref" | "assisted";
   measurementConfidence: "unrated" | "verified" | "provisional";

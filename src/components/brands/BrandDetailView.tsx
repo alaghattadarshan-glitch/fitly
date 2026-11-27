@@ -405,10 +405,10 @@ export function BrandDetailView({
             Open My Fit Profile
           </Link>
           <Link
-            href="/dashboard/body-profile/scanner"
+            href="/dashboard/body-profile/edit"
             className="px-6 py-2.5 rounded-full border border-[#DDD6C8] text-xs font-semibold text-[#5C574F] hover:bg-white transition-colors"
           >
-            Launch AI Scanner
+            Update Body Measurements
           </Link>
         </div>
       </div>

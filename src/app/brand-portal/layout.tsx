@@ -134,6 +134,13 @@ export default async function BrandPortalLayout({
                 <span>Products</span>
               </Link>
               <Link
+                href="/brand-portal/size-charts"
+                className="px-3 py-1.5 text-xs font-semibold rounded-md text-[#B3ACA1] hover:text-white hover:bg-[#2C2B29] transition-all flex items-center gap-1.5 shrink-0"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>Size Charts (AI)</span>
+              </Link>
+              <Link
                 href="/brand-portal/categories"
                 className="px-3 py-1.5 text-xs font-semibold rounded-md text-[#B3ACA1] hover:text-white hover:bg-[#2C2B29] transition-all flex items-center gap-1.5 shrink-0"
               >

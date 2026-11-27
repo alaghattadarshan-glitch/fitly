@@ -68,7 +68,7 @@ export default function AboutPage() {
             Today, a &ldquo;Size 8&rdquo; dress or a &ldquo;Medium&rdquo; button-down means completely different things across Zara, Nike, Uniqlo, and COS. Shoppers are forced into &ldquo;bracket ordering&rdquo;—buying 3 sizes of the same piece and returning the two that don&apos;t fit.
           </p>
           <p>
-            The result? Over <strong>38% of all online apparel purchases are returned</strong>, generating 24 million metric tons of CO₂ and over $200 billion in reverse logistics waste each year.
+            The result? Roughly <strong>24.4% of online apparel orders are returned</strong> (Coresight Research)—with <strong>53% driven by wrong size or poor fit</strong>—contributing to 24 million metric tons of CO₂ and 9.5 billion lbs of US landfill waste annually (Optoro).
           </p>
           <p>
             We created <strong>FITLY</strong> to permanently solve this. By treating human anatomy as an immutable coordinate framework, we build the mathematical bridge between your body and every garment on earth.

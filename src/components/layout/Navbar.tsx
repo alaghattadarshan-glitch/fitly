@@ -18,9 +18,10 @@ const NAV_LINKS = [
 ];
 
 export function Navbar() {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [openOnPathname, setOpenOnPathname] = useState<string | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const pathname = usePathname();
+  const mobileMenuOpen = openOnPathname === pathname;
 
   useEffect(() => {
     const handleScroll = () => {
@@ -30,7 +31,28 @@ export function Navbar() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  const closeMobileMenu = () => setMobileMenuOpen(false);
+  // Prevent background scrolling when mobile menu is open
+  useEffect(() => {
+    if (mobileMenuOpen) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [mobileMenuOpen]);
+
+  const closeMobileMenu = () => setOpenOnPathname(null);
+
+  // Portals and dashboard use their own dedicated workspace navigation
+  if (
+    pathname?.startsWith("/dashboard") ||
+    pathname?.startsWith("/admin") ||
+    pathname?.startsWith("/brand-portal")
+  ) {
+    return null;
+  }
 
   return (
     <header
@@ -112,8 +134,8 @@ export function Navbar() {
             </Button>
             <button
               type="button"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 text-[#48443F] hover:text-[#141413] hover:bg-[#F0ECE4] rounded-md transition-colors focus:outline-none"
+              onClick={() => setOpenOnPathname(mobileMenuOpen ? null : pathname)}
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[#48443F] hover:text-[#141413] hover:bg-[#F0ECE4] rounded-md transition-colors focus:outline-none"
               aria-expanded={mobileMenuOpen}
               aria-label="Toggle navigation menu"
             >
@@ -129,8 +151,8 @@ export function Navbar() {
 
       {/* Mobile Menu Drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-b border-[#E8E3D9] bg-[#FAF8F5] px-4 pt-2 pb-6 space-y-3 shadow-md animate-in slide-in-from-top duration-200">
-          <nav className="flex flex-col space-y-1">
+        <div className="md:hidden fixed inset-x-0 top-20 bottom-0 z-50 bg-[#FAF8F5] border-t border-[#E8E3D9] px-4 pt-4 pb-8 space-y-4 overflow-y-auto">
+          <nav className="flex flex-col space-y-1" aria-label="Mobile Navigation">
             {NAV_LINKS.map((link) => {
               const isActive = pathname === link.href;
               return (
@@ -139,7 +161,7 @@ export function Navbar() {
                   href={link.href}
                   onClick={closeMobileMenu}
                   className={cn(
-                    "px-3 py-2.5 rounded-md text-base font-medium transition-colors",
+                    "min-h-[44px] flex items-center px-3.5 py-2.5 rounded-md text-base font-medium transition-colors",
                     isActive
                       ? "bg-[#EFECE5] text-[#141413] font-semibold"
                       : "text-[#66615A] hover:bg-[#F3EFE9] hover:text-[#141413]"
@@ -150,11 +172,11 @@ export function Navbar() {
               );
             })}
           </nav>
-          <div className="pt-3 border-t border-[#E8E3D9] flex flex-col gap-2.5">
+          <div className="pt-4 border-t border-[#E8E3D9] flex flex-col gap-3">
             <Link
               href="/login"
               onClick={closeMobileMenu}
-              className="w-full text-center py-2.5 text-sm font-medium text-[#48443F] hover:text-[#141413] bg-[#F5F2EB] rounded-md border border-[#E3DDCF]"
+              className="w-full min-h-[44px] flex items-center justify-center text-sm font-medium text-[#48443F] hover:text-[#141413] bg-[#F5F2EB] rounded-md border border-[#E3DDCF]"
             >
               Sign In
             </Link>

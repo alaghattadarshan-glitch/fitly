@@ -130,6 +130,13 @@ export default async function AdminLayout({
               <span>Products &amp; Specs</span>
             </Link>
             <Link
+              href="/admin/size-charts"
+              className="px-3 py-1 rounded-lg text-[#5C574F] hover:text-[#141413] hover:bg-white transition-colors flex items-center gap-1.5"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>AI Size Chart Queue</span>
+            </Link>
+            <Link
               href="/admin/data-sources"
               className="px-3 py-1 rounded-lg text-[#5C574F] hover:text-[#141413] hover:bg-white transition-colors flex items-center gap-1.5"
             >

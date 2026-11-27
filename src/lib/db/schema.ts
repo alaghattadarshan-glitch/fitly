@@ -12,11 +12,13 @@ export interface ProfileRow {
   full_name: string | null;
   avatar_url: string | null;
   role: "shopper" | "brand_member" | "admin";
+  age?: number | null;
   gender_preference: "menswear" | "womenswear" | "unisex" | "all" | null;
   country: string | null;
   measurement_unit: "cm" | "in";
   shopping_preferences: string[];
   fit_preferences: string[];
+  category_fit_preferences?: Record<string, string>;
   onboarding_completed: boolean;
   created_at: string;
   updated_at: string;
@@ -36,7 +38,9 @@ export interface BodyMeasurementRow {
   inseam_cm: number | null;
   thigh_cm: number | null;
   outseam_cm: number | null;
+  torso_length_cm?: number | null;
   weight_kg: number | null;
+  notes?: string | null;
   measurement_unit: "cm" | "in";
   measurement_method: "manual" | "garment_ref" | "assisted";
   measurement_confidence: "unrated" | "verified" | "provisional";

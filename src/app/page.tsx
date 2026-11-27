@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowRight, ArrowUpRight, ShieldCheck, Sparkles, CheckCircle2 } from "lucide-react";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { InteractiveFitSimulator } from "@/components/demo/InteractiveFitSimulator";
@@ -13,84 +13,135 @@ import { FaqSection } from "@/components/home/FaqSection";
 import { CtaBanner } from "@/components/home/CtaBanner";
 
 export default function HomePage() {
-  const brandPills = ["Zara", "H&M", "Nike", "Adidas", "Uniqlo", "COS", "Levi's", "Ralph Lauren"];
-
   return (
     <div className="flex flex-col">
-      {/* Hero Section */}
-      <section className="relative pt-12 pb-20 sm:pt-20 sm:pb-28 bg-[#FAF8F5] overflow-hidden">
-        {/* Subtle decorative background noise/glow */}
-        <div className="absolute inset-0 bg-[radial-gradient(#E8E3D9_1px,transparent_1px)] [background-size:24px_24px] opacity-40 pointer-events-none" />
+      {/* Editorial Hero Section */}
+      <section className="relative pt-14 pb-20 sm:pt-20 sm:pb-28 bg-[#FAF8F5] border-b border-[#E8E3D9]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+            {/* Left Column: Editorial Headline & CTAs */}
+            <div className="lg:col-span-7 space-y-8">
+              <div className="inline-flex items-center gap-2.5 text-xs uppercase tracking-[0.2em] text-[#967046] font-semibold">
+                <span className="w-6 h-[1px] bg-[#967046]" />
+                <span>One Body. Every Brand. The Right Fit.</span>
+              </div>
 
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="max-w-4xl mx-auto text-center space-y-8">
-            {/* Tagline Badge */}
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#EFECE5] border border-[#E0DACE] text-xs text-[#141413]">
-              <Sparkles className="w-3.5 h-3.5 text-[#967046]" />
-              <span className="font-medium tracking-wide">
-                One body. Every brand. The right fit.
-              </span>
-            </div>
+              <h1 className="text-[2.25rem] sm:text-5xl lg:text-[4.25rem] font-serif font-bold text-[#141413] tracking-tight leading-[1.08]">
+                Your fit. <br />
+                <span className="italic font-normal text-[#48443F]">Without the guesswork.</span>
+              </h1>
 
-            {/* Headline */}
-            <h1 className="text-4xl sm:text-6xl lg:text-7xl font-serif font-bold text-[#141413] tracking-tight leading-[1.08]">
-              Your Body. Your Size. <br />
-              <span className="italic font-normal">Every Brand.</span>
-            </h1>
-
-            {/* Supporting Text */}
-            <p className="text-lg sm:text-xl text-[#57534E] max-w-2xl mx-auto leading-relaxed">
-              Stop guessing your clothing size. Create your universal body profile and discover the perfect fit across your favorite fashion brands.
-            </p>
-
-            {/* CTA Buttons */}
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 pt-2">
-              <Button href="/signup" size="lg" variant="primary" className="w-full sm:w-auto px-8">
-                <span>Create My Fit Profile</span>
-                <ArrowRight className="w-4 h-4" />
-              </Button>
-              <Button href="/how-it-works" size="lg" variant="outline" className="w-full sm:w-auto">
-                How It Works
-              </Button>
-            </div>
-
-            {/* Trust Badges */}
-            <div className="flex flex-wrap items-center justify-center gap-6 pt-4 text-xs text-[#78716C]">
-              <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-[#2E7D32]" />
-                Zero hardware required
-              </span>
-              <span className="flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-[#967046]" />
-                Private biometric encryption
-              </span>
-              <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-[#2E7D32]" />
-                94%+ first-time fit accuracy
-              </span>
-            </div>
-
-            {/* Brand Strip */}
-            <div className="pt-6 border-t border-[#E8E3D9]/60 max-w-3xl mx-auto">
-              <p className="text-[11px] uppercase tracking-widest text-[#888279] font-semibold mb-3">
-                Calibrated across global fashion houses
+              <p className="text-base sm:text-xl text-[#57534E] max-w-xl leading-relaxed">
+                One personal fit profile. Intelligent size recommendations across the brands you love.
               </p>
-              <div className="flex flex-wrap items-center justify-center gap-3">
-                {brandPills.map((b) => (
-                  <span
-                    key={b}
-                    className="px-3 py-1 rounded-md bg-white border border-[#E8E3D9] text-xs font-medium text-[#48443F] shadow-2xs"
-                  >
-                    {b}
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 pt-1">
+                <Button href="/find-my-size" size="lg" variant="primary" className="px-8">
+                  <span>Find My Size</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Button>
+                <Button href="#how-it-works" size="lg" variant="outline">
+                  Explore FITLY
+                </Button>
+              </div>
+
+              <div className="pt-6 border-t border-[#E8E3D9] space-y-2.5">
+                <p className="text-[11px] uppercase tracking-[0.18em] text-[#888279] font-semibold">
+                  Sample &amp; Verified Brand Charts
+                </p>
+                <p className="text-xs sm:text-sm text-[#48443F] tracking-wide leading-relaxed">
+                  Zara &middot; Uniqlo &middot; ASKET &middot; KOTN &middot; Colorful Standard &middot; Nudie Jeans &middot; Nike &middot; Levi&apos;s
+                </p>
+              </div>
+            </div>
+
+            {/* Right Column: Editorial Fit Match Composition */}
+            <div className="lg:col-span-5">
+              <div className="bg-white border border-[#E8E3D9] rounded-xl p-6 sm:p-8 shadow-xs space-y-6">
+                <div className="flex items-start justify-between border-b border-[#F0ECE4] pb-5">
+                  <div>
+                    <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#967046] block">
+                      Recommended Size
+                    </span>
+                    <div className="flex items-baseline gap-3 mt-1">
+                      <span className="text-5xl font-serif font-bold text-[#141413]">L</span>
+                      <span className="text-xs text-[#66615A]">
+                        Best match for your Regular Fit preference
+                      </span>
+                    </div>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-sm bg-[#F3EFE9] border border-[#E3DDCF] text-[11px] font-mono text-[#141413]">
+                    96 / 100
                   </span>
-                ))}
+                </div>
+
+                <div className="space-y-3 text-xs">
+                  <div className="flex items-center justify-between py-1.5 border-b border-[#F0ECE4]">
+                    <span className="text-[#66615A]">Your Chest</span>
+                    <span className="font-mono font-semibold text-[#141413]">102.0 cm</span>
+                  </div>
+                  <div className="flex items-center justify-between py-1.5 border-b border-[#F0ECE4]">
+                    <span className="text-[#66615A]">ASKET Size L (Garment Spec)</span>
+                    <span className="font-mono font-semibold text-[#141413]">110.0 cm (+8.0 cm ease)</span>
+                  </div>
+                  <div className="flex items-center justify-between py-1.5 border-b border-[#F0ECE4]">
+                    <span className="text-[#66615A]">KOTN Equivalent</span>
+                    <span className="font-mono font-semibold text-[#141413]">Size M (112.0 cm)</span>
+                  </div>
+                  <div className="flex items-center justify-between py-1.5">
+                    <span className="text-[#66615A]">Confidence</span>
+                    <span className="font-mono text-[#2E7D32] font-semibold">High &middot; Verified Spec</span>
+                  </div>
+                </div>
+
+                <div className="p-3.5 bg-[#FAF8F5] border border-[#E8E3D9] rounded-lg text-xs text-[#57534E] leading-relaxed">
+                  Same body, different labels: FITLY compares actual garment dimensions so you never assume Size M equals Size M across brands.
+                </div>
               </div>
             </div>
           </div>
 
           {/* Interactive Product Demonstration */}
-          <div className="mt-16 sm:mt-20 max-w-5xl mx-auto">
+          <div className="mt-16 sm:mt-20">
             <InteractiveFitSimulator />
+          </div>
+        </div>
+      </section>
+
+      {/* 3-Step Editorial Workflow */}
+      <section id="how-it-works" className="py-20 sm:py-24 bg-white border-b border-[#E8E3D9]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl space-y-3 mb-14">
+            <span className="text-xs uppercase tracking-[0.2em] text-[#967046] font-semibold block">
+              How FITLY Works
+            </span>
+            <h2 className="text-3xl sm:text-4xl font-serif font-bold text-[#141413] tracking-tight">
+              Three steps to dimensional certainty.
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 lg:gap-12">
+            <div className="border-t-2 border-[#141413] pt-6 space-y-2.5">
+              <span className="font-mono text-xs text-[#967046] font-semibold">01</span>
+              <h3 className="text-xl font-serif font-bold text-[#141413]">Create Your Profile</h3>
+              <p className="text-sm text-[#66615A] leading-relaxed">
+                Enter your upper-body, lower-body, and category fit preferences once using our guided tape-measure instructions.
+              </p>
+            </div>
+            <div className="border-t-2 border-[#141413] pt-6 space-y-2.5">
+              <span className="font-mono text-xs text-[#967046] font-semibold">02</span>
+              <h3 className="text-xl font-serif font-bold text-[#141413]">Compare Every Brand</h3>
+              <p className="text-sm text-[#66615A] leading-relaxed">
+                FITLY analyses brand-specific size charts, distinguishes flat-lay vs. body specs, and normalizes fabric stretch.
+              </p>
+            </div>
+            <div className="border-t-2 border-[#141413] pt-6 space-y-2.5">
+              <span className="font-mono text-xs text-[#967046] font-semibold">03</span>
+              <h3 className="text-xl font-serif font-bold text-[#141413]">Find Your Fit</h3>
+              <p className="text-sm text-[#66615A] leading-relaxed">
+                Receive personalized size recommendations with clear dimension-by-dimension explanations and confidence ratings.
+              </p>
+            </div>
           </div>
         </div>
       </section>

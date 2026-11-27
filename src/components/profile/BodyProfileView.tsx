@@ -28,7 +28,6 @@ import {
   HelpCircle,
   ArrowRight,
   ShieldCheck,
-  Camera,
   Sparkles,
 } from "lucide-react";
 
@@ -120,22 +119,13 @@ export function BodyProfileView({
             </button>
           </div>
 
-          {/* Primary CTA: Scan My Body */}
-          <Link
-            href="/dashboard/body-profile/scanner"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#141413] text-white text-xs font-semibold hover:bg-[#2A2926] transition-all shadow-sm hover:scale-[1.02]"
-          >
-            <Camera className="w-3.5 h-3.5 text-[#CFC8BC]" />
-            <span>Scan My Body</span>
-          </Link>
-
-          {/* Secondary CTA: Enter Measurements Manually */}
+          {/* Primary CTA: Guided Manual Body Profile */}
           <Link
             href="/dashboard/body-profile/edit"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#FAF8F5] border border-[#E8E4DC] text-xs font-semibold text-[#141413] hover:bg-[#F0ECE1] transition-colors"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#141413] text-white text-xs font-semibold hover:bg-[#2A2926] transition-all shadow-sm hover:scale-[1.02]"
           >
-            <Edit3 className="w-3.5 h-3.5 text-[#5C574F]" />
-            <span>Enter Measurements Manually</span>
+            <Edit3 className="w-3.5 h-3.5 text-[#CFC8BC]" />
+            <span>Edit Body Measurements</span>
           </Link>
 
           {/* Version History Link */}
@@ -231,33 +221,33 @@ export function BodyProfileView({
         </div>
       </div>
 
-      {/* AI Body Scanner Promo / Direct Entry Banner */}
+      {/* Guided Manual Measurement & Cross-Brand Fit Banner */}
       <div className="bg-gradient-to-r from-[#141413] to-[#262421] text-white rounded-2xl p-6 sm:p-7 shadow-md flex flex-col md:flex-row md:items-center justify-between gap-6 border border-[#3A3833]">
         <div className="space-y-2 max-w-xl">
           <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/10 rounded-full text-xs font-mono text-[#E8DCC8]">
             <Sparkles className="w-3.5 h-3.5 text-[#CFC8BC]" />
-            <span>AI Optical Body Scanner</span>
+            <span>Universal Measurement &amp; Fit Preferences</span>
           </div>
           <h2 className="text-xl sm:text-2xl font-serif font-bold text-white">
-            Skip the tape measure with dual-view camera scanning.
+            Precision manual measurements power every brand match.
           </h2>
           <p className="text-xs sm:text-sm text-[#CFC8BC] leading-relaxed">
-            Take guided front and side views in your browser. MediaPipe computer vision detects anatomical landmarks and estimates key garment dimensions with full uncertainty disclosure.
+            Use our guided tape-measure instructions to record upper body, lower body, and category-specific fit preferences. Missing dimensions never get fabricated—FITLY transparently flags confidence levels.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3 shrink-0">
           <Link
-            href="/dashboard/body-profile/scanner"
+            href="/dashboard/body-profile/edit"
             className="px-6 py-3 rounded-full bg-white text-[#141413] text-xs font-semibold hover:bg-[#FAF8F5] transition-all flex items-center gap-2 shadow-xs cursor-pointer"
           >
-            <Camera className="w-4 h-4 text-[#967046]" />
-            <span>Launch Scanner</span>
+            <Ruler className="w-4 h-4 text-[#967046]" />
+            <span>Guided Measurement Wizard</span>
           </Link>
           <Link
-            href="/dashboard/body-profile/edit"
+            href="/find-my-size"
             className="px-5 py-3 rounded-full bg-white/10 text-white text-xs font-semibold hover:bg-white/20 transition-all border border-white/20"
           >
-            <span>Manual Entry</span>
+            <span>Compare Brands</span>
           </Link>
         </div>
       </div>

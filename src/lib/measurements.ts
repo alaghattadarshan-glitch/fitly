@@ -129,6 +129,7 @@ export const ADDITIONAL_MEASUREMENT_KEYS: AdditionalMeasurementKey[] = [
   "inseam_cm",
   "thigh_cm",
   "outseam_cm",
+  "torso_length_cm",
 ];
 
 export const BIOMETRIC_KEYS: BiometricMeasurementKey[] = ["weight_kg"];
@@ -358,6 +359,25 @@ export const MEASUREMENT_CATALOGUE: Record<MeasurementKey, MeasurementGuidance> 
     maxCm: 170,
     minIn: 13.8,
     maxIn: 66.9,
+  },
+  torso_length_cm: {
+    key: "torso_length_cm",
+    label: "Torso Length",
+    category: "additional",
+    unitCategory: "length",
+    shortDescription: "Vertical distance from shoulder/collarbone base down to the natural waist or hip.",
+    instructions:
+      "Measure vertically from the base of your neck at the shoulder seam straight down the front or back to your natural waistline.",
+    tapePlacement: "Vertical along the torso from high shoulder point to waistline.",
+    bodyPosture: "Stand upright with relaxed shoulders.",
+    commonMistakes: [
+      "Slouching forward while reading the tape",
+      "Measuring diagonally instead of straight vertically",
+    ],
+    minCm: 30,
+    maxCm: 95,
+    minIn: 11.8,
+    maxIn: 37.4,
   },
   weight_kg: {
     key: "weight_kg",
