@@ -68,6 +68,7 @@ export async function compareBrandsAction(params: {
   comparisons: CrossBrandComparisonRow[];
   narrativeSummary: string;
   usingSampleProfile: boolean;
+  profileUpdatedAt: string;
   aiProvider: string;
   engineSource: "python-fit-engine" | "deterministic-ts";
 }> {
@@ -102,6 +103,7 @@ export async function compareBrandsAction(params: {
     comparisons,
     narrativeSummary: narrative.data.summary,
     usingSampleProfile,
+    profileUpdatedAt: body.updatedAt,
     aiProvider: narrative.provider,
     engineSource,
   };

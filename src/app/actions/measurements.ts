@@ -109,11 +109,17 @@ export async function saveBodyMeasurementsAction(
     weight_kg: null,
   };
 
+  const existingRecord = await measurementRepository.getMeasurementsByUserId(userId);
   const rowRecord = canonicalRow as Record<string, unknown>;
   for (const key of ALL_MEASUREMENT_KEYS) {
     const rawVal = values[key];
+    if (rawVal === undefined) {
+      // Preserve existing measurement if not included in partial update
+      rowRecord[key] = existingRecord ? (existingRecord as unknown as Record<string, unknown>)[key] ?? null : null;
+      continue;
+    }
     const num =
-      rawVal !== null && rawVal !== undefined && rawVal !== ""
+      rawVal !== null && rawVal !== ""
         ? typeof rawVal === "string"
           ? parseFloat(rawVal)
           : rawVal
@@ -123,21 +129,26 @@ export async function saveBodyMeasurementsAction(
       rowRecord[key] = displayToCanonical(num, key, unit);
     }
   }
+  if (notes !== undefined) {
+    rowRecord.notes = notes;
+  }
 
-  // Neon PostgreSQL backend repository execution
-  if (isNeonConfigured() && process.env.USE_SUPABASE_BACKEND !== "true") {
+  // Persist via Neon / local repository when Supabase is not active
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL.includes("placeholder") || (isNeonConfigured() && process.env.USE_SUPABASE_BACKEND !== "true")) {
     try {
       await measurementRepository.upsertMeasurements(userId, canonicalRow as unknown as Record<string, unknown>);
       revalidatePath("/dashboard");
       revalidatePath("/dashboard/body-profile");
       revalidatePath("/dashboard/body-profile/history");
       revalidatePath("/dashboard/body-profile/edit");
+      revalidatePath("/find-my-size");
+      revalidatePath("/dashboard/fit-insights");
       return { success: true };
     } catch (neonErr) {
-      console.error("Neon measurement write error:", neonErr);
+      console.error("Measurement write error:", neonErr);
       return {
         success: false,
-        error: "Failed to persist measurements to the Neon database.",
+        error: "Failed to persist measurements to the database.",
       };
     }
   }
