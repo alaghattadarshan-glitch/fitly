@@ -8,7 +8,8 @@ import {
   normaliseBodyMeasurements,
   normaliseGarmentMeasurements,
 } from "@/lib/sizing/recommendationEngine";
-import { compareBrandsForUser, CrossBrandComparisonRow } from "@/lib/sizing/crossBrandAnalyzer";
+import { compareBrandsForUser, CrossBrandComparisonRow, SAMPLE_CROSS_BRAND_CATALOG } from "@/lib/sizing/crossBrandAnalyzer";
+import { compareBrandsWithPythonEngine } from "@/lib/ai/pythonFitClient";
 import { FitPreferenceKey, NormalisedBodyMeasurements, SizeRecommendationResult } from "@/lib/sizing/recommendationTypes";
 import { analyzeSizeChart, ChartMeasurementType, SizeChartAnalysisResult } from "@/lib/ai/sizeChartAnalyzer";
 import { generateCrossBrandNarrative, generateFitExplanation } from "@/lib/ai/fitIntelligence";
@@ -68,13 +69,25 @@ export async function compareBrandsAction(params: {
   narrativeSummary: string;
   usingSampleProfile: boolean;
   aiProvider: string;
+  engineSource: "python-fit-engine" | "deterministic-ts";
 }> {
   const { body, usingSampleProfile } = await loadUserOrSampleBody();
-  const comparisons = compareBrandsForUser({
+
+  const pythonComparisons = await compareBrandsWithPythonEngine({
     body,
     categorySlug: params.categorySlug,
     fitPreference: params.fitPreference,
+    catalog: SAMPLE_CROSS_BRAND_CATALOG,
   });
+
+  const engineSource = pythonComparisons ? "python-fit-engine" : "deterministic-ts";
+  const comparisons =
+    pythonComparisons ||
+    compareBrandsForUser({
+      body,
+      categorySlug: params.categorySlug,
+      fitPreference: params.fitPreference,
+    });
 
   const narrative = await generateCrossBrandNarrative(
     comparisons.map((c) => ({
@@ -90,6 +103,7 @@ export async function compareBrandsAction(params: {
     narrativeSummary: narrative.data.summary,
     usingSampleProfile,
     aiProvider: narrative.provider,
+    engineSource,
   };
 }
 

@@ -23,6 +23,7 @@ export function CrossBrandComparisonPanel() {
   // Cross-brand state
   const [comparisons, setComparisons] = useState<CrossBrandComparisonRow[] | null>(null);
   const [narrative, setNarrative] = useState<string | null>(null);
+  const [engineSource, setEngineSource] = useState<"python-fit-engine" | "deterministic-ts" | null>(null);
   const [usingSample, setUsingSample] = useState(false);
 
   // Custom chart state
@@ -44,6 +45,7 @@ export function CrossBrandComparisonPanel() {
       const res = await compareBrandsAction({ categorySlug, fitPreference });
       setComparisons(res.comparisons);
       setNarrative(res.narrativeSummary);
+      setEngineSource(res.engineSource);
       setUsingSample(res.usingSampleProfile);
     });
   }
@@ -154,11 +156,18 @@ export function CrossBrandComparisonPanel() {
                 </p>
               )}
               {narrative && (
-                <div className="p-4 rounded-xl bg-[#FAF8F5] border border-[#E8E3D9] text-xs sm:text-sm text-[#141413]">
-                  <strong className="text-[#967046] uppercase tracking-wider text-[10px] block mb-1">
-                    Cross-Brand Intelligence Summary
-                  </strong>
-                  {narrative}
+                <div className="p-4 rounded-xl bg-[#FAF8F5] border border-[#E8E3D9] text-xs sm:text-sm text-[#141413] space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <strong className="text-[#967046] uppercase tracking-wider text-[10px]">
+                      Cross-Brand Intelligence Summary
+                    </strong>
+                    {engineSource && (
+                      <span className="px-2 py-0.5 rounded-sm bg-white border border-[#E8E3D9] text-[10px] font-mono text-[#5C574F]">
+                        {engineSource === "python-fit-engine" ? "Python AI Engine" : "Deterministic Engine"}
+                      </span>
+                    )}
+                  </div>
+                  <p>{narrative}</p>
                 </div>
               )}
               {/* Desktop Comparison Table */}

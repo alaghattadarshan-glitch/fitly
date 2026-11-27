@@ -40,3 +40,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Python Fit Intelligence Service
+python-fit-engine/.venv/
+python-fit-engine/**/__pycache__/
+python-fit-engine/.pytest_cache/
