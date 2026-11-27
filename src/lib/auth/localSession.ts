@@ -14,6 +14,25 @@ import { ProfileRow } from "@/lib/db/schema";
 export const SESSION_COOKIE_NAME = "fitly_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
+/**
+ * Demo Authentication Mode is enabled ONLY when FITLY_AUTH_MODE=demo
+ * and NEVER automatically in production.
+ */
+export function isDemoAuthEnabled(): boolean {
+  if (process.env.NODE_ENV === "production") {
+    return process.env.FITLY_AUTH_MODE === "demo" && process.env.ALLOW_DEMO_AUTH_IN_PROD === "true";
+  }
+  return process.env.FITLY_AUTH_MODE === "demo";
+}
+
+export function deriveUsernameFromFullName(fullName: string): string {
+  return fullName
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9\s_.-]/g, "")
+    .replace(/\s+/g, "_");
+}
+
 function getSessionSecret(): string {
   return (
     process.env.SESSION_SECRET ||
@@ -116,6 +135,9 @@ export async function clearSessionCookie(): Promise<void> {
 }
 
 export async function getLocalSessionProfile(): Promise<ProfileRow | null> {
+  if (!isDemoAuthEnabled()) {
+    return null;
+  }
   try {
     const cookieStore = await cookies();
     const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;

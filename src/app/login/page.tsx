@@ -58,14 +58,14 @@ function LoginForm() {
     <div className="min-h-[85vh] flex items-center justify-center bg-[#FAF8F5] px-4 py-12">
       <div className="w-full max-w-md bg-white border border-[#E8E3D9] rounded-xl p-6 sm:p-8 shadow-xs space-y-6">
         <div className="space-y-2 text-center">
-          <span className="text-[11px] font-mono uppercase tracking-[0.2em] text-[#967046] block">
-            Welcome Back
+          <span className="inline-block px-2.5 py-0.5 rounded-sm bg-[#F3EFE9] border border-[#E3DDCF] text-[10px] font-mono uppercase tracking-[0.2em] text-[#967046]">
+            FITLY Demo Account
           </span>
           <h1 className="text-2xl sm:text-3xl font-serif font-bold text-[#141413]">
             Sign In to FITLY
           </h1>
           <p className="text-xs sm:text-sm text-[#66615A]">
-            Enter your unique name/username and password to access your body profile and fit wardrobe.
+            Enter your Full Name or Username and password to access your body profile and fit wardrobe.
           </p>
         </div>
 
@@ -86,7 +86,7 @@ function LoginForm() {
         <form onSubmit={handleLogin} className="space-y-4">
           <div className="space-y-1.5">
             <label htmlFor="login-username" className="text-xs font-semibold text-[#141413] block">
-              Name / Username
+              Full Name or Username
             </label>
             <div className="relative">
               <User className="w-4 h-4 text-[#888279] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -97,7 +97,7 @@ function LoginForm() {
                 autoComplete="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="Your unique name/username"
+                placeholder="e.g. Darshan Prabhu"
                 className="w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded-lg border border-[#E8E3D9] bg-[#FAF8F5] text-sm text-[#141413] placeholder-[#A8A29E] focus:outline-none focus:border-[#141413]"
               />
             </div>

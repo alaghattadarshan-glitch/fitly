@@ -10,7 +10,9 @@ import { registerWithUsernameAction } from "@/app/actions/auth";
 
 export default function SignUpPage() {
   const router = useRouter();
+  const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
+  const [needsCustomUsername, setNeedsCustomUsername] = useState(false);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [agreeTerms, setAgreeTerms] = useState(false);
@@ -28,13 +30,17 @@ export default function SignUpPage() {
 
     try {
       const res = await registerWithUsernameAction({
-        username,
+        fullName,
+        username: needsCustomUsername ? username : undefined,
         password,
         confirmPassword,
         agreeTerms,
       });
 
       if (!res.success) {
+        if (res.needsCustomUsername) {
+          setNeedsCustomUsername(true);
+        }
         setErrorMsg(res.error || "Unable to create account.");
         setLoading(false);
         return;
@@ -52,14 +58,14 @@ export default function SignUpPage() {
     <div className="min-h-[85vh] flex items-center justify-center bg-[#FAF8F5] px-4 py-12">
       <div className="w-full max-w-md bg-white border border-[#E8E3D9] rounded-xl p-6 sm:p-8 shadow-xs space-y-6">
         <div className="space-y-2 text-center">
-          <span className="text-[11px] font-mono uppercase tracking-[0.2em] text-[#967046] block">
-            Create FITLY Profile
+          <span className="inline-block px-2.5 py-0.5 rounded-sm bg-[#F3EFE9] border border-[#E3DDCF] text-[10px] font-mono uppercase tracking-[0.2em] text-[#967046]">
+            FITLY Demo Account
           </span>
           <h1 className="text-2xl sm:text-3xl font-serif font-bold text-[#141413]">
-            Register with Name &amp; Password
+            Create Your Fit Profile
           </h1>
           <p className="text-xs sm:text-sm text-[#66615A]">
-            No email or Gmail required. Choose a unique name to save your universal body measurements.
+            Register with your Full Name and Password. No email address required.
           </p>
         </div>
 
@@ -72,11 +78,29 @@ export default function SignUpPage() {
 
         <form onSubmit={handleRegister} className="space-y-4">
           <div className="space-y-1.5">
-            <label htmlFor="signup-username" className="text-xs font-semibold text-[#141413] block">
-              Name / Username *
+            <label htmlFor="signup-fullname" className="text-xs font-semibold text-[#141413] block">
+              Full Name *
             </label>
             <div className="relative">
               <User className="w-4 h-4 text-[#888279] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                id="signup-fullname"
+                type="text"
+                required
+                autoComplete="name"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="e.g. Darshan Prabhu"
+                className="w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded-lg border border-[#E8E3D9] bg-[#FAF8F5] text-sm text-[#141413] placeholder-[#A8A29E] focus:outline-none focus:border-[#141413]"
+              />
+            </div>
+          </div>
+
+          {needsCustomUsername && (
+            <div className="space-y-1.5 p-3 rounded-lg bg-[#FAF8F5] border border-[#E3DDCF]">
+              <label htmlFor="signup-username" className="text-xs font-semibold text-[#141413] block">
+                Unique Username *
+              </label>
               <input
                 id="signup-username"
                 type="text"
@@ -84,14 +108,14 @@ export default function SignUpPage() {
                 autoComplete="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="e.g. darshan_fit"
-                className="w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded-lg border border-[#E8E3D9] bg-[#FAF8F5] text-sm text-[#141413] placeholder-[#A8A29E] focus:outline-none focus:border-[#141413]"
+                placeholder="e.g. darshan_fit_99"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-[#E8E3D9] bg-white text-sm text-[#141413] placeholder-[#A8A29E] focus:outline-none focus:border-[#141413]"
               />
+              <p className="text-[11px] text-[#78716C]">
+                3–30 characters (letters, numbers, _, ., -). Keeps your Full Name as display name.
+              </p>
             </div>
-            <p className="text-[11px] text-[#78716C]">
-              3–30 characters (letters, numbers, _, ., -). Must be unique.
-            </p>
-          </div>
+          )}
 
           <div className="space-y-1.5">
             <label htmlFor="signup-password" className="text-xs font-semibold text-[#141413] block">
@@ -171,7 +195,7 @@ export default function SignUpPage() {
             <span>
               I agree to the{" "}
               <Link href="/terms" className="underline text-[#141413]">
-                Terms
+                Terms and Conditions
               </Link>{" "}
               and{" "}
               <Link href="/privacy" className="underline text-[#141413]">
@@ -182,10 +206,14 @@ export default function SignUpPage() {
           </label>
 
           <Button type="submit" disabled={loading} className="w-full justify-center" size="lg">
-            <span>{loading ? "Creating Profile..." : "Create Account & Enter Measurements"}</span>
+            <span>{loading ? "Creating Account..." : "Create Universal Account"}</span>
             <ArrowRight className="w-4 h-4" />
           </Button>
         </form>
+
+        <p className="text-[11px] text-center text-[#888279]">
+          Demo prototype accounts are for local/preview testing and not intended for production use.
+        </p>
 
         <p className="text-center text-xs text-[#66615A] pt-2 border-t border-[#F0ECE4]">
           Already have a FITLY account?{" "}

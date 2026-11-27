@@ -5,8 +5,10 @@ import { redirect } from "next/navigation";
 import { userRepository } from "@/lib/db/repositories/userRepository";
 import {
   clearSessionCookie,
+  deriveUsernameFromFullName,
   getLocalSessionProfile,
   hashPassword,
+  isDemoAuthEnabled,
   setSessionCookie,
   validateUsername,
   verifyPassword,
@@ -17,16 +19,34 @@ import { authRateLimiter } from "@/lib/security/rateLimiter";
 export interface AuthActionResult {
   success: boolean;
   error?: string;
+  needsCustomUsername?: boolean;
   redirectTo?: string;
 }
 
 export async function registerWithUsernameAction(input: {
-  username: string;
+  fullName: string;
+  username?: string;
   password: string;
   confirmPassword: string;
   agreeTerms: boolean;
 }): Promise<AuthActionResult> {
-  const rate = await authRateLimiter.check(`register:${input.username.trim().toLowerCase().slice(0, 20)}`);
+  if (!isDemoAuthEnabled()) {
+    return {
+      success: false,
+      error: "Demo authentication mode is not enabled. Set FITLY_AUTH_MODE=demo for local demo accounts.",
+    };
+  }
+
+  const trimmedName = input.fullName.trim();
+  if (trimmedName.length < 2) {
+    return { success: false, error: "Please enter your Full Name (at least 2 characters)." };
+  }
+
+  const candidateUsername = input.username?.trim()
+    ? input.username.trim()
+    : deriveUsernameFromFullName(trimmedName);
+
+  const rate = await authRateLimiter.check(`register:${candidateUsername.toLowerCase().slice(0, 20)}`);
   if (!rate.isAllowed) {
     return {
       success: false,
@@ -34,9 +54,9 @@ export async function registerWithUsernameAction(input: {
     };
   }
 
-  const usernameCheck = validateUsername(input.username);
+  const usernameCheck = validateUsername(candidateUsername);
   if (!usernameCheck.isValid) {
-    return { success: false, error: usernameCheck.error };
+    return { success: false, error: usernameCheck.error, needsCustomUsername: true };
   }
 
   const pwdCheck = validatePassword(input.password);
@@ -52,25 +72,26 @@ export async function registerWithUsernameAction(input: {
   }
 
   if (!input.agreeTerms) {
-    return { success: false, error: "You must agree to the Terms and Privacy Policy." };
+    return { success: false, error: "You must agree to the Terms and Conditions." };
   }
 
-  const existing = await userRepository.getProfileByUsername(input.username);
+  const existing = await userRepository.getProfileByUsername(candidateUsername);
   if (existing) {
     return {
       success: false,
-      error: "That name/username is already taken. Please choose a different one.",
+      needsCustomUsername: true,
+      error: "An account with this name already exists. Please choose a unique username while keeping your full name.",
     };
   }
 
   const passwordHash = hashPassword(input.password);
   const profile = await userRepository.createUsernameUser({
-    username: input.username,
-    fullName: input.username.trim(),
+    username: candidateUsername,
+    fullName: trimmedName,
     passwordHash,
   });
 
-  await setSessionCookie(profile.id, profile.username || input.username.trim().toLowerCase());
+  await setSessionCookie(profile.id, profile.username || candidateUsername.toLowerCase());
   return { success: true, redirectTo: "/dashboard/body-profile/edit" };
 }
 
@@ -79,8 +100,18 @@ export async function loginWithUsernameAction(input: {
   password: string;
   redirectTo?: string | null;
 }): Promise<AuthActionResult> {
-  const normalized = input.username.trim().toLowerCase();
-  const rate = await authRateLimiter.check(`login:${normalized.slice(0, 24) || "anon"}`);
+  if (!isDemoAuthEnabled()) {
+    return {
+      success: false,
+      error: "Demo authentication mode is not enabled. Set FITLY_AUTH_MODE=demo for local demo accounts.",
+    };
+  }
+
+  const rawIdentifier = input.username.trim();
+  const normalizedDirect = rawIdentifier.toLowerCase();
+  const normalizedFromName = deriveUsernameFromFullName(rawIdentifier);
+
+  const rate = await authRateLimiter.check(`login:${normalizedDirect.slice(0, 24) || "anon"}`);
   if (!rate.isAllowed) {
     return {
       success: false,
@@ -88,11 +119,15 @@ export async function loginWithUsernameAction(input: {
     };
   }
 
-  if (!normalized || !input.password) {
-    return { success: false, error: "Please enter both your name/username and password." };
+  if (!rawIdentifier || !input.password) {
+    return { success: false, error: "Please enter both your Full Name / Username and password." };
   }
 
-  const profile = await userRepository.getProfileByUsername(normalized);
+  let profile = await userRepository.getProfileByUsername(normalizedDirect);
+  if (!profile && normalizedFromName && normalizedFromName !== normalizedDirect) {
+    profile = await userRepository.getProfileByUsername(normalizedFromName);
+  }
+
   const passwordValid = verifyPassword(input.password, profile?.password_hash);
 
   // Never reveal whether a username exists
@@ -103,7 +138,7 @@ export async function loginWithUsernameAction(input: {
     };
   }
 
-  await setSessionCookie(profile.id, profile.username || normalized);
+  await setSessionCookie(profile.id, profile.username || normalizedDirect);
   const target =
     input.redirectTo && input.redirectTo.startsWith("/") && !input.redirectTo.startsWith("//")
       ? input.redirectTo
@@ -116,6 +151,10 @@ export async function changePasswordAction(input: {
   newPassword: string;
   confirmNewPassword: string;
 }): Promise<AuthActionResult> {
+  if (!isDemoAuthEnabled()) {
+    return { success: false, error: "Demo authentication mode is not enabled." };
+  }
+
   const profile = await getLocalSessionProfile();
   if (!profile) {
     return { success: false, error: "You must be signed in to change your password." };

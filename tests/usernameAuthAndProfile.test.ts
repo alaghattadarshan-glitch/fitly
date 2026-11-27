@@ -6,6 +6,8 @@ import {
   signSessionToken,
   verifySessionToken,
   validateUsername,
+  isDemoAuthEnabled,
+  deriveUsernameFromFullName,
 } from "../src/lib/auth/localSession";
 import { userRepository } from "../src/lib/db/repositories/userRepository";
 import { measurementRepository } from "../src/lib/db/repositories/measurementRepository";
@@ -13,10 +15,18 @@ import { compareBrandsForUser } from "../src/lib/sizing/crossBrandAnalyzer";
 import { normaliseBodyMeasurements } from "../src/lib/sizing/recommendationEngine";
 
 describe("FITLY Name + Password Authentication & Profile Updates Suite", () => {
-  it("1. Validates username format and rejects invalid characters", () => {
+  it("1. Validates username format, full-name derivation, and FITLY_AUTH_MODE=demo guard", () => {
     assert.equal(validateUsername("darshan_fit").isValid, true);
     assert.equal(validateUsername("ab").isValid, false);
     assert.equal(validateUsername("user@email.com").isValid, false);
+    assert.equal(deriveUsernameFromFullName("Darshan Prabhu"), "darshan_prabhu");
+
+    const prevMode = process.env.FITLY_AUTH_MODE;
+    process.env.FITLY_AUTH_MODE = "demo";
+    assert.equal(isDemoAuthEnabled(), true);
+    process.env.FITLY_AUTH_MODE = "production";
+    assert.equal(isDemoAuthEnabled(), false);
+    process.env.FITLY_AUTH_MODE = prevMode;
   });
 
   it("2. Hashes and verifies passwords using salted scrypt", () => {
