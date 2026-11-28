@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { POPULAR_BRANDS } from "@/lib/constants";
 import { Database } from "@/lib/supabase/types";
+import { UnifiedFitlyHub } from "@/components/UnifiedFitlyHub";
 
 export default async function DashboardPage() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -190,6 +191,9 @@ export default async function DashboardPage() {
           </div>
         </div>
       </div>
+
+      {/* Unified Hub: Before You Buy + Find My Size + Admin Review */}
+      <UnifiedFitlyHub />
 
       {/* Grid: 2. Body Profile & 3. Fit Recommendations */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">

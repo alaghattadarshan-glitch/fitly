@@ -7,8 +7,7 @@ import { cn } from "@/lib/utils";
 
 const DASHBOARD_NAV_ITEMS = [
   { label: "Overview", href: "/dashboard", exact: true },
-  { label: "Find My Size", href: "/find-my-size", exact: false },
-  { label: "Before You Buy", href: "/dashboard/authenticity", exact: false },
+  { label: "Unified Intelligence Hub", href: "/dashboard#fitly-hub", exact: false },
   { label: "My Body Profile", href: "/dashboard/body-profile", exact: false },
   { label: "My Fit Wardrobe", href: "/dashboard/my-fit-wardrobe", exact: false },
   { label: "Fit Insights", href: "/dashboard/fit-insights", exact: false },
