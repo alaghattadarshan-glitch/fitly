@@ -3,6 +3,7 @@ import { ExtractedProductMetadata } from "@/types";
 import {
   extractSchemaOrgProduct,
   extractOpenGraphMetadata,
+  extractGenericUrlMetadata,
   extractHtmlFallback,
   inferFitType,
   inferStretchLevel,
@@ -28,6 +29,14 @@ export class GenericRetailerAdapter implements RetailerAdapter {
       return { valid: false, reason: "URL domain is not in the supported retailers list." };
     }
     return { valid: true };
+  }
+
+  extractFromUrlOnly(url: URL): Partial<ExtractedProductMetadata> {
+    const host = url.hostname.toLowerCase();
+    const matched = SUPPORTED_RETAILERS.find((r) =>
+      r.allowedHosts.some((h) => host === h || host.endsWith(`.${h}`))
+    );
+    return extractGenericUrlMetadata(url, matched?.name ?? "Supported Retailer");
   }
 
   extractProduct(url: URL, html: string): ExtractedProductMetadata {

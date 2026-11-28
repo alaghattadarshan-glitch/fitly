@@ -3,6 +3,7 @@ import { ExtractedProductMetadata } from "@/types";
 import {
   extractSchemaOrgProduct,
   extractOpenGraphMetadata,
+  extractGenericUrlMetadata,
   extractHtmlFallback,
   inferFitType,
   inferStretchLevel,
@@ -27,6 +28,17 @@ export class HmAdapter implements RetailerAdapter {
       return { valid: false, reason: "URL appears to be an H&M category or homepage link." };
     }
     return { valid: true };
+  }
+
+  extractFromUrlOnly(url: URL): Partial<ExtractedProductMetadata> {
+    const base = extractGenericUrlMetadata(url, "H&M");
+    const match = /(?:productpage\.|\/)([0-9]{8,10})(?:\.html|\/|$)/i.exec(url.pathname);
+    return {
+      ...base,
+      productId: match?.[1] ?? base.productId ?? null,
+      sku: match ? `HM-${match[1]}` : null,
+      articleNumber: match?.[1] ?? null,
+    };
   }
 
   extractProduct(url: URL, html: string): ExtractedProductMetadata {

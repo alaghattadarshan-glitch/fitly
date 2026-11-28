@@ -6,6 +6,8 @@
  * and request size/timeout limits.
  */
 
+import type { RetailerTrustStatus } from "@/types";
+
 export interface ValidationResult {
   valid: boolean;
   normalizedUrl?: string;
@@ -50,7 +52,7 @@ export const SUPPORTED_RETAILERS: SupportedRetailer[] = [
     id: "adidas",
     name: "Adidas",
     primaryDomain: "adidas.com",
-    allowedHosts: ["adidas.com", "www.adidas.com"],
+    allowedHosts: ["adidas.com", "www.adidas.com", "adidas.co.in", "www.adidas.co.in"],
     exampleUrl: "https://www.adidas.com/us/essentials-3-stripes-tee/GL0068.html",
   },
   {
@@ -64,7 +66,7 @@ export const SUPPORTED_RETAILERS: SupportedRetailer[] = [
     id: "levis",
     name: "Levi's",
     primaryDomain: "levi.com",
-    allowedHosts: ["levi.com", "www.levi.com", "levis.com", "www.levis.com"],
+    allowedHosts: ["levi.com", "www.levi.com", "levis.com", "www.levis.com", "levi.in", "www.levi.in"],
     exampleUrl: "https://www.levi.com/sample/501-original",
   },
   {
@@ -236,6 +238,56 @@ export function validateProductUrl(rawUrl: string): ValidationResult {
     normalizedUrl: normalized,
     retailerDomain: matchedRetailer.primaryDomain,
     retailerName: matchedRetailer.name,
+  };
+}
+
+/**
+ * Strictly classify retailer domain trust using exact hostname/subdomain matching
+ * against SUPPORTED_RETAILERS. Never trusts a domain merely because it contains a brand keyword.
+ */
+export function classifyRetailerTrust(hostnameOrUrl: string): {
+  trustStatus: RetailerTrustStatus;
+  label: string;
+  matchedRetailer: SupportedRetailer | null;
+} {
+  let host = hostnameOrUrl.trim().toLowerCase();
+  try {
+    if (host.includes("://")) {
+      host = new URL(host).hostname.toLowerCase();
+    }
+  } catch {
+    return { trustStatus: "unverified_or_suspicious", label: "Unverified or Suspicious Domain", matchedRetailer: null };
+  }
+  host = host.replace(/^www\./, "");
+  if (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    /^127\.|^10\.|^192\.168\.|^169\.254\.|^172\.(1[6-9]|2\d|3[01])\./.test(host)
+  ) {
+    return { trustStatus: "unverified_or_suspicious", label: "Unverified or Suspicious Domain", matchedRetailer: null };
+  }
+
+  const matched = SUPPORTED_RETAILERS.find((r) =>
+    r.allowedHosts.some((h) => {
+      const cleanH = h.toLowerCase().replace(/^www\./, "");
+      return host === cleanH || host.endsWith(`.${cleanH}`);
+    })
+  );
+
+  if (matched) {
+    return {
+      trustStatus: "official_brand_verified",
+      label: `Official ${matched.name} Domain Verified`,
+      matchedRetailer: matched,
+    };
+  }
+
+  return {
+    trustStatus: "unknown_third_party_retailer",
+    label: "Unknown Third-Party Retailer",
+    matchedRetailer: null,
   };
 }
 

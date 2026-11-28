@@ -1,13 +1,10 @@
 "use server";
 
-import crypto from "crypto";
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth/clerk";
 import { authenticityRepository, StoredInvestigation } from "@/lib/db/repositories/authenticityRepository";
-import { fetchMarketplaceListing, ManualListingOverrides } from "@/lib/authenticity/marketplaceConnectors";
-import { discoverOfficialProduct } from "@/lib/authenticity/officialDiscovery";
-import { verifySeller } from "@/lib/authenticity/sellerVerifier";
-import { getAuthenticitySizeGuidance } from "@/lib/authenticity/sizeBridge";
+import { ManualListingOverrides } from "@/lib/authenticity/marketplaceConnectors";
+import { runUniversalProductIntelligence } from "@/lib/intelligence/universalProductIntelligence";
 import { evaluateAuthenticityRisk } from "@/lib/authenticity/riskEngine";
 import { evaluatePhysicalUpload } from "@/lib/authenticity/physicalVerifier";
 import { analyzeProductImages, ImageAnalysisInput, VisionAnalysisResult } from "@/lib/authenticity/visionAnalyzer";
@@ -20,36 +17,20 @@ export async function analyzeProductAuthenticityAction(input: {
   skipNetworkFetch?: boolean;
 }): Promise<{ success: boolean; report?: AuthenticityReport; error?: string }> {
   const user = await getCurrentUser();
-  const fetched = await fetchMarketplaceListing({
+  const uni = await runUniversalProductIntelligence({
     url: input.url,
+    userId: user?.userId ?? null,
     manual: input.manual,
     skipNetworkFetch: input.skipNetworkFetch,
   });
 
-  if (!fetched.valid || !fetched.listing) {
-    return { success: false, error: fetched.error || "Invalid product URL." };
+  if (!uni.success || !uni.report) {
+    return { success: false, error: uni.error || "Invalid product URL." };
   }
 
-  const officialComparison = await discoverOfficialProduct(fetched.listing);
-  const sellerVerification = await verifySeller(fetched.listing);
-  const sizeGuidance = await getAuthenticitySizeGuidance({
-    userId: user?.userId ?? null,
-    listing: fetched.listing,
-  });
-
-  const investigationId = crypto.randomUUID();
-  const report = evaluateAuthenticityRisk({
-    investigationId,
-    listing: fetched.listing,
-    officialComparison,
-    sellerVerification,
-    sizeGuidance,
-    physicalUploads: [],
-  });
-
-  await authenticityRepository.saveInvestigation(user?.userId ?? null, report);
+  await authenticityRepository.saveInvestigation(user?.userId ?? null, uni.report);
   revalidatePath("/dashboard/authenticity");
-  return { success: true, report };
+  return { success: true, report: uni.report };
 }
 
 export async function submitPhysicalVerificationAction(input: {

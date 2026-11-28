@@ -311,35 +311,29 @@ export function AuthenticityHubView({ initialHistory }: AuthenticityHubViewProps
             )}
           </div>
 
-          {/* D. AUTHENTICITY EVIDENCE & E. SIZE RECOMMENDATION */}
+          {/* D. FIT INTELLIGENCE & E. DATA SOURCES AND VERIFICATION */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="bg-white border border-[#E8E3D9] rounded-xl p-6 space-y-3">
-              <h3 className="text-base font-serif font-bold text-[#141413]">D. Authenticity Evidence</h3>
-              <div className="space-y-2">
-                {report.evidenceItems.map((ev) => (
-                  <div key={ev.id} className="p-3 rounded-lg bg-[#FAF8F5] border border-[#E8E3D9] text-xs space-y-1">
-                    <div className="flex justify-between gap-2">
-                      <span className="font-semibold text-[#141413]">{ev.dimension}</span>
-                      <span className="font-mono text-[10px] uppercase text-[#967046]">
-                        {ev.polarity.replace(/_/g, " ")}
-                      </span>
-                    </div>
-                    <p className="text-[#48443F]">{ev.summary}</p>
-                    <p className="text-[10px] text-[#78716C] font-mono">
-                      Source: {ev.sourceName} ({(ev.dataOrigin || (ev.isOfficialSource ? "official_brand_data" : "live_marketplace_data")).replace(/_/g, " ")}) &middot; {ev.verificationStatus}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
             <div className="bg-white border border-[#E8E3D9] rounded-xl p-6 space-y-3">
               <div className="flex items-center gap-2">
                 <Ruler className="w-4 h-4 text-[#967046]" />
-                <h3 className="text-base font-serif font-bold text-[#141413]">E. Size Recommendation</h3>
+                <h3 className="text-base font-serif font-bold text-[#141413]">D. Fit Intelligence</h3>
               </div>
+              <dl className="space-y-1.5 text-xs">
+                <div className="flex justify-between py-1 border-b border-[#F0ECE4]">
+                  <dt className="text-[#66615A]">Domain</dt>
+                  <dd className="capitalize font-semibold text-[#141413]">{report.sizeGuidance.productDomain}</dd>
+                </div>
+                <div className="flex justify-between py-1 border-b border-[#F0ECE4]">
+                  <dt className="text-[#66615A]">Chart Source</dt>
+                  <dd className="text-[#141413] text-right">{report.sizeGuidance.dataSource}</dd>
+                </div>
+                <div className="flex justify-between py-1 border-b border-[#F0ECE4]">
+                  <dt className="text-[#66615A]">Confidence</dt>
+                  <dd className="font-mono text-[#967046]">{report.sizeGuidance.confidence}</dd>
+                </div>
+              </dl>
               {report.sizeGuidance.available ? (
-                <div className="space-y-2 text-xs">
+                <div className="space-y-2 text-xs pt-1">
                   <div className="flex items-center gap-3">
                     <span className="px-3 py-1 rounded-sm bg-[#141413] text-white font-mono font-bold">
                       Size {report.sizeGuidance.recommendedSize}
@@ -351,8 +345,60 @@ export function AuthenticityHubView({ initialHistory }: AuthenticityHubViewProps
                   <p className="text-[#5C574F]">{report.sizeGuidance.note}</p>
                 </div>
               ) : (
-                <p className="text-xs text-[#66615A]">{report.sizeGuidance.note}</p>
+                <p className="text-xs text-[#66615A] pt-1">{report.sizeGuidance.note}</p>
               )}
+            </div>
+
+            <div className="bg-white border border-[#E8E3D9] rounded-xl p-6 space-y-3">
+              <h3 className="text-base font-serif font-bold text-[#141413]">E. Data Sources &amp; Verification</h3>
+              <div className="space-y-2 text-xs">
+                <div className="flex justify-between py-1 border-b border-[#F0ECE4]">
+                  <span className="text-[#66615A]">Listing Retrieval</span>
+                  <span className="font-mono text-[#141413] uppercase text-[10px]">
+                    {report.listing.retrievalStatus.replace(/_/g, " ")}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-[#F0ECE4]">
+                  <span className="text-[#66615A]">Official Catalogue</span>
+                  <span className="font-mono text-[#141413] text-[10px]">
+                    {report.officialComparison.matchedProduct?.dataOrigin === "seeded_development_data"
+                      ? "SEEDED DEV REFERENCE"
+                      : report.officialComparison.matchedProduct
+                        ? "OFFICIAL BRAND DATA"
+                        : "UNAVAILABLE / NO MATCH"}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-[#F0ECE4]">
+                  <span className="text-[#66615A]">Price Intelligence</span>
+                  <span className="font-mono text-[#141413] text-[10px]">
+                    {report.priceIntelligence.marketplaceSellingPriceInr !== null
+                      ? "FITLY DERIVED CALCULATION"
+                      : "UNAVAILABLE"}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1">
+                  <span className="text-[#66615A]">Last Checked</span>
+                  <span className="font-mono text-[#78716C] text-[10px]">
+                    {new Date(report.listing.lastCheckedAt).toLocaleString()}
+                  </span>
+                </div>
+              </div>
+              <div className="space-y-1.5 pt-2 border-t border-[#F0ECE4]">
+                {report.evidenceItems.slice(0, 4).map((ev) => (
+                  <div key={ev.id} className="p-2.5 rounded-lg bg-[#FAF8F5] border border-[#E8E3D9] text-[11px] space-y-0.5">
+                    <div className="flex justify-between gap-2">
+                      <span className="font-semibold text-[#141413]">{ev.dimension}</span>
+                      <span className="font-mono text-[10px] uppercase text-[#967046]">
+                        {ev.polarity.replace(/_/g, " ")}
+                      </span>
+                    </div>
+                    <p className="text-[#48443F]">{ev.summary}</p>
+                    <p className="text-[10px] text-[#78716C] font-mono">
+                      Origin: {(ev.dataOrigin || (ev.isOfficialSource ? "official_brand_data" : "live_marketplace_data")).replace(/_/g, " ")} &middot; {ev.verificationStatus}
+                    </p>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
 

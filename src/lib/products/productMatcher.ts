@@ -50,13 +50,16 @@ export function matchProductAgainstCatalog(
       }
     }
 
-    // 2. Exact SKU / Product Code match (95 pts)
-    if (score < 95 && extracted.sku && product.productCode) {
-      const cleanTargetSku = extracted.sku.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+    // 2. Exact SKU / Product Code / Product ID / Reference match (95 pts)
+    const candidateIds = [extracted.sku, extracted.productId, extracted.referenceCode, extracted.articleNumber]
+      .filter((v): v is string => Boolean(v && v.trim()))
+      .map((v) => v.replace(/[^A-Za-z0-9]/g, "").toUpperCase());
+
+    if (score < 95 && candidateIds.length > 0 && product.productCode) {
       const cleanProdCode = product.productCode.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
-      if (cleanTargetSku === cleanProdCode || cleanTargetSku.includes(cleanProdCode) || cleanProdCode.includes(cleanTargetSku)) {
+      if (candidateIds.some((id) => id === cleanProdCode || id.includes(cleanProdCode) || cleanProdCode.includes(id))) {
         score = Math.max(score, 95);
-        reasons.push(`Product SKU match (${product.productCode})`);
+        reasons.push(`Product identifier match (${product.productCode})`);
       }
     }
 

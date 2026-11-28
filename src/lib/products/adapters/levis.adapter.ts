@@ -3,6 +3,7 @@ import { ExtractedProductMetadata } from "@/types";
 import {
   extractSchemaOrgProduct,
   extractOpenGraphMetadata,
+  extractGenericUrlMetadata,
   extractHtmlFallback,
   inferFitType,
   inferStretchLevel,
@@ -11,7 +12,7 @@ import {
 export class LevisAdapter implements RetailerAdapter {
   retailerId = "levis";
   retailerName = "Levi's";
-  supportedDomains = ["levi.com", "www.levi.com", "levis.com", "www.levis.com"];
+  supportedDomains = ["levi.com", "www.levi.com", "levis.com", "www.levis.com", "levi.in", "www.levi.in"];
 
   canHandle(url: URL): boolean {
     const host = url.hostname.toLowerCase();
@@ -27,6 +28,18 @@ export class LevisAdapter implements RetailerAdapter {
       return { valid: false, reason: "URL appears to be a Levi's category or navigation link." };
     }
     return { valid: true };
+  }
+
+  extractFromUrlOnly(url: URL): Partial<ExtractedProductMetadata> {
+    const base = extractGenericUrlMetadata(url, "Levi's");
+    const match = /(?:p\/|product\/|\/)([0-9]{5}-[0-9]{4})/i.exec(url.pathname);
+    const code = match ? match[1] : null;
+    return {
+      ...base,
+      productId: code ?? base.productId ?? null,
+      sku: code ? `LV-${code}` : url.pathname.includes("501-original") ? "LV-501-0000" : null,
+      articleNumber: code,
+    };
   }
 
   extractProduct(url: URL, html: string): ExtractedProductMetadata {

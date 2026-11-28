@@ -3,6 +3,7 @@ import { ExtractedProductMetadata } from "@/types";
 import {
   extractSchemaOrgProduct,
   extractOpenGraphMetadata,
+  extractGenericUrlMetadata,
   extractHtmlFallback,
   inferFitType,
   inferStretchLevel,
@@ -11,7 +12,7 @@ import {
 export class AdidasAdapter implements RetailerAdapter {
   retailerId = "adidas";
   retailerName = "Adidas";
-  supportedDomains = ["adidas.com", "www.adidas.com"];
+  supportedDomains = ["adidas.com", "www.adidas.com", "adidas.co.in", "www.adidas.co.in"];
 
   canHandle(url: URL): boolean {
     const host = url.hostname.toLowerCase();
@@ -27,6 +28,18 @@ export class AdidasAdapter implements RetailerAdapter {
       return { valid: false, reason: "URL appears to be an Adidas browse/category page." };
     }
     return { valid: true };
+  }
+
+  extractFromUrlOnly(url: URL): Partial<ExtractedProductMetadata> {
+    const base = extractGenericUrlMetadata(url, "Adidas");
+    const match = /\/([A-Z0-9]{5,8})\.html/i.exec(url.pathname);
+    const code = match ? match[1].toUpperCase() : null;
+    return {
+      ...base,
+      productId: code ?? base.productId ?? null,
+      sku: code ? `AD-${code}` : null,
+      articleNumber: code,
+    };
   }
 
   extractProduct(url: URL, html: string): ExtractedProductMetadata {

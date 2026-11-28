@@ -17,5 +17,8 @@ export interface RetailerAdapter {
 
   /** Extracts product metadata from fetched HTML or URL parameters */
   extractProduct(url: URL, html: string): ExtractedProductMetadata;
+
+  /** Optional: Extracts safe identifier hints from URL path when live HTML fetch is blocked */
+  extractFromUrlOnly?(url: URL): Partial<ExtractedProductMetadata>;
 }
 

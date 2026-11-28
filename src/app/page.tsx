@@ -11,6 +11,7 @@ import { ShopperBrandBenefits } from "@/components/home/ShopperBrandBenefits";
 import { DataPrivacySection } from "@/components/home/DataPrivacySection";
 import { FaqSection } from "@/components/home/FaqSection";
 import { CtaBanner } from "@/components/home/CtaBanner";
+import { UnifiedFitlyHub } from "@/components/UnifiedFitlyHub";
 
 export default function HomePage() {
   return (
@@ -36,8 +37,8 @@ export default function HomePage() {
               </p>
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 pt-1">
-                <Button href="/find-my-size" size="lg" variant="primary" className="px-8">
-                  <span>Find My Size</span>
+                <Button href="#fitly-hub" size="lg" variant="primary" className="px-8">
+                  <span>Analyze Product &amp; Size</span>
                   <ArrowRight className="w-4 h-4" />
                 </Button>
                 <Button href="#how-it-works" size="lg" variant="outline">
@@ -107,6 +108,9 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* Unified Single-Link Workspace: Before You Buy + Find My Size + Admin Review */}
+      <UnifiedFitlyHub />
 
       {/* 3-Step Editorial Workflow */}
       <section id="how-it-works" className="py-20 sm:py-24 bg-white border-b border-[#E8E3D9]">

@@ -11,6 +11,7 @@ export function AdminAuthenticityReviewView({
   initialInvestigations: StoredInvestigation[];
 }) {
   const [items, setItems] = useState<StoredInvestigation[]>(initialInvestigations);
+  const [filter, setFilter] = useState<"all" | "conflicts" | "unmatched" | "failed_retrieval" | "price_anomaly">("all");
   const [brandName, setBrandName] = useState("");
   const [productName, setProductName] = useState("");
   const [articleNumber, setArticleNumber] = useState("");
@@ -65,8 +66,32 @@ export function AdminAuthenticityReviewView({
           Suspicious Listings &amp; Evidence Audit
         </h1>
         <p className="text-xs text-[#5C574F]">
-          Review investigations with conflicting identifiers, mismatched article numbers, or strong counterfeit indicators.
+          Review investigations with conflicting identifiers, unmatched products, failed retrievals, price anomalies, or strong counterfeit indicators.
         </p>
+        <div className="flex flex-wrap gap-2 pt-2">
+          {(
+            [
+              ["all", "All"],
+              ["conflicts", "Conflicting Identifiers"],
+              ["unmatched", "Unmatched Products"],
+              ["failed_retrieval", "Failed Retrieval"],
+              ["price_anomaly", "Price Anomalies"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setFilter(key)}
+              className={`px-3 py-1 rounded-md text-xs font-medium border cursor-pointer ${
+                filter === key
+                  ? "bg-[#141413] text-white border-[#141413]"
+                  : "bg-[#FAF8F5] text-[#5C574F] border-[#E8E4DC]"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Add Official Brand Product Record */}
@@ -117,13 +142,21 @@ export function AdminAuthenticityReviewView({
         {addedMsg && <p className="text-xs text-emerald-700">{addedMsg}</p>}
       </form>
 
-      {items.length === 0 ? (
+      {(() => {
+        const filteredItems = items.filter((item) => {
+          if (filter === "conflicts") return item.report.officialComparison.conflictingFields.length > 0 || item.report.outcome === "POTENTIAL_RISK_INDICATORS" || item.report.outcome === "STRONG_COUNTERFEIT_INDICATORS";
+          if (filter === "unmatched") return item.report.officialComparison.classification === "NO_OFFICIAL_MATCH_FOUND";
+          if (filter === "failed_retrieval") return item.report.listing.retrievalStatus === "blocked_or_unavailable";
+          if (filter === "price_anomaly") return item.report.priceIntelligence.priceAnomalyIndicators.length > 0;
+          return true;
+        });
+        return filteredItems.length === 0 ? (
         <div className="bg-white border border-dashed border-[#E8E4DC] rounded-xl p-10 text-center text-xs text-[#78716C]">
-          No authenticity investigations queued for review.
+          No authenticity investigations match this filter.
         </div>
       ) : (
         <div className="space-y-4">
-          {items.map((item) => (
+          {filteredItems.map((item) => (
             <div key={item.id} className="bg-white border border-[#E8E4DC] rounded-xl p-5 space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
@@ -162,7 +195,8 @@ export function AdminAuthenticityReviewView({
             </div>
           ))}
         </div>
-      )}
+      );
+      })()}
     </div>
   );
 }

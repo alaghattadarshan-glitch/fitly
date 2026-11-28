@@ -3,6 +3,7 @@ import { ExtractedProductMetadata } from "@/types";
 import {
   extractSchemaOrgProduct,
   extractOpenGraphMetadata,
+  extractGenericUrlMetadata,
   extractHtmlFallback,
   inferFitType,
   inferStretchLevel,
@@ -27,6 +28,18 @@ export class NikeAdapter implements RetailerAdapter {
       return { valid: false, reason: "URL appears to be a Nike search or category page." };
     }
     return { valid: true };
+  }
+
+  extractFromUrlOnly(url: URL): Partial<ExtractedProductMetadata> {
+    const base = extractGenericUrlMetadata(url, "Nike");
+    const match = /\/([A-Z0-9]{4,10}-[0-9]{3})(?:\/|$)/i.exec(url.pathname);
+    const code = match ? match[1].toUpperCase() : null;
+    return {
+      ...base,
+      productId: code ?? base.productId ?? null,
+      sku: code ? `NK-${code}` : null,
+      articleNumber: code,
+    };
   }
 
   extractProduct(url: URL, html: string): ExtractedProductMetadata {

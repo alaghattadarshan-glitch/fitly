@@ -135,7 +135,15 @@ function parseSchemaOrgProductObject(prod: any): Partial<ExtractedProductMetadat
   const name = typeof prod.name === "string" ? prod.name : null;
   const description = typeof prod.description === "string" ? prod.description : null;
   const sku = typeof prod.sku === "string" || typeof prod.sku === "number" ? String(prod.sku) : null;
+  const productId =
+    typeof prod.productID === "string" || typeof prod.productID === "number"
+      ? String(prod.productID)
+      : typeof prod.mpn === "string"
+        ? prod.mpn
+        : null;
   const category = typeof prod.category === "string" ? prod.category : null;
+  const colour = typeof prod.color === "string" ? prod.color : null;
+  const material = typeof prod.material === "string" ? prod.material : null;
 
   // Extract brand
   let brandName: string | null = null;
@@ -147,15 +155,22 @@ function parseSchemaOrgProductObject(prod: any): Partial<ExtractedProductMetadat
     }
   }
 
-  // Extract image
+  // Extract image(s)
   let imageUrl: string | null = null;
+  const images: string[] = [];
   if (prod.image) {
     if (typeof prod.image === "string") {
       imageUrl = prod.image;
+      images.push(prod.image);
     } else if (Array.isArray(prod.image) && prod.image.length > 0) {
-      imageUrl = typeof prod.image[0] === "string" ? prod.image[0] : prod.image[0]?.url ?? null;
+      for (const item of prod.image) {
+        const u = typeof item === "string" ? item : item?.url;
+        if (typeof u === "string" && u.trim()) images.push(u.trim());
+      }
+      imageUrl = images[0] ?? null;
     } else if (typeof prod.image === "object" && prod.image.url) {
       imageUrl = String(prod.image.url);
+      images.push(imageUrl);
     }
   }
 
@@ -199,10 +214,106 @@ function parseSchemaOrgProductObject(prod: any): Partial<ExtractedProductMetadat
     productName: sanitizeText(name),
     description: sanitizeText(description),
     imageUrl: imageUrl ? imageUrl.trim() : null,
+    images,
     sku: sku ? sku.trim() : null,
+    productId: productId ? productId.trim() : null,
+    colour: sanitizeText(colour),
+    material: sanitizeText(material),
     category: sanitizeText(category),
     availableSizes: Array.from(new Set(availableSizes)),
     price,
+  };
+}
+
+/**
+ * Extract embedded JSON/state metadata (e.g., Zara dataLayer, __NEXT_DATA__, size-guide links)
+ */
+export function extractEmbeddedProductState(html: string): Partial<ExtractedProductMetadata> {
+  if (!html || typeof html !== "string") return {};
+
+  const sizeGuideMatch = html.match(/href=["']([^"']*(?:size[-_]?guide|size[-_]?chart|guia[-_]?tallas)[^"']*)["']/i);
+  const sizeGuideUrl = sizeGuideMatch?.[1] || null;
+
+  let productId: string | null = null;
+  let referenceCode: string | null = null;
+  let colour: string | null = null;
+  let material: string | null = null;
+  let productName: string | null = null;
+  const availableSizes: string[] = [];
+
+  // Look for Zara / generic embedded product JSON fields safely
+  const refMatch = html.match(/"(?:reference|displayReference)"\s*:\s*"([0-9]{4}\/[0-9]{3}(?:\/[0-9]{3})?|[A-Z0-9\/-]{5,20})"/i);
+  if (refMatch) referenceCode = refMatch[1];
+
+  const idMatch = html.match(/"productId"\s*:\s*"?([0-9]{5,12})"?/i);
+  if (idMatch) productId = idMatch[1];
+
+  const colorMatch = html.match(/"(?:colorName|colour)"\s*:\s*"([^"]{2,40})"/i);
+  if (colorMatch) colour = sanitizeText(colorMatch[1]);
+
+  const matMatch = html.match(/"(?:composition|material)"\s*:\s*"([^"]{3,120})"/i);
+  if (matMatch) material = sanitizeText(matMatch[1]);
+
+  const nextDataMatch = html.match(/<script[^>]+id=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i);
+  if (nextDataMatch?.[1]) {
+    try {
+      const parsed = JSON.parse(nextDataMatch[1]) as Record<string, unknown>;
+      const str = JSON.stringify(parsed);
+      if (!productName) {
+        const nm = str.match(/"productName"\s*:\s*"([^"]{3,120})"/);
+        if (nm) productName = sanitizeText(nm[1]);
+      }
+      const sizeMatches = str.match(/"sizeLabel"\s*:\s*"([A-Z0-9\/-]{1,8})"/g) || [];
+      for (const sm of sizeMatches) {
+        const val = sm.split(":")[1]?.replace(/["\s]/g, "");
+        if (val) availableSizes.push(val);
+      }
+    } catch {
+      // Ignore malformed embedded JSON
+    }
+  }
+
+  return {
+    productId,
+    referenceCode,
+    colour,
+    material,
+    productName,
+    sizeGuideUrl,
+    availableSizes: Array.from(new Set(availableSizes)),
+  };
+}
+
+/**
+ * Reusable URL-based product metadata fallback across all retailer adapters.
+ * Never fabricates manufacturer article numbers from arbitrary URL tokens.
+ */
+export function extractGenericUrlMetadata(
+  url: URL,
+  brandName: string
+): Partial<ExtractedProductMetadata> {
+  const segments = url.pathname.split("/").filter(Boolean);
+  const candidateSlug = segments
+    .filter((s) => !/^(in|us|uk|en|en_in|en_us|p|dp|pd|gp|buy|products|product)$/i.test(s))
+    .sort((a, b) => b.length - a.length)[0];
+
+  const cleanedTitle = candidateSlug
+    ? candidateSlug
+        .replace(/\.html?$/i, "")
+        .replace(/-p[0-9]{5,}$/i, "")
+        .replace(/\b[A-Z0-9]{5,12}$/i, (m) => (/[0-9]/.test(m) && /[a-z]/i.test(m) ? "" : m))
+        .replace(/[-_]+/g, " ")
+        .trim()
+        .replace(/\b\w/g, (c) => c.toUpperCase())
+    : null;
+
+  const pidParam = url.searchParams.get("pid") || url.searchParams.get("v1") || null;
+
+  return {
+    brandName,
+    productName: cleanedTitle && cleanedTitle.length > 3 ? cleanedTitle : null,
+    productId: pidParam,
+    productUrl: url.toString(),
   };
 }
 

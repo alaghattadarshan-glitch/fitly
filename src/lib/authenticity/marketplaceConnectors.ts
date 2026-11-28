@@ -44,6 +44,7 @@ const OFFICIAL_BRAND_DOMAINS: Record<string, string> = {
   "newbalance.com": "New Balance",
   "levi.in": "Levi's",
   "levi.com": "Levi's",
+  "uniqlo.com": "Uniqlo",
   "zara.com": "Zara",
   "hm.com": "H&M",
   "www2.hm.com": "H&M",
@@ -233,6 +234,7 @@ function extractKnownBrandFromText(text: string | null): string | null {
     [/\blevi'?s\b/i, "Levi's"],
     [/\bzara\b/i, "Zara"],
     [/\bh&m\b/i, "H&M"],
+    [/\buniqlo\b/i, "Uniqlo"],
     [/\basics\b/i, "ASICS"],
     [/\bskechers\b/i, "Skechers"],
     [/\bunder armour\b/i, "Under Armour"],
@@ -545,8 +547,15 @@ export function parsePublicHtmlMetadata(html: string, marketplacePid: string | n
     flipkartAssured === true ? "Flipkart Assured" : null,
   ].filter(Boolean);
 
+  const rawTitleCandidate = (ldTitle || ogTitle || titleTag || "")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+  const cleanTitle = rawTitleCandidate.length > 2 && !/^zara$/i.test(rawTitleCandidate) ? rawTitleCandidate : null;
+
   return {
-    title: ldTitle || ogTitle || titleTag,
+    title: cleanTitle,
     brand,
     description: ldDesc || ogDesc,
     images,

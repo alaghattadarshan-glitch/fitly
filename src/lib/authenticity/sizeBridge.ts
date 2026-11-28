@@ -54,6 +54,21 @@ export async function getAuthenticitySizeGuidance(params: {
   }
 
   if (listing.productDomain === "footwear") {
+    const footLengthCm = (row as unknown as Record<string, unknown>).foot_length_cm as number | undefined;
+    if (typeof footLengthCm === "number" && footLengthCm >= 18 && footLengthCm <= 35) {
+      // Standard UK/US/EU conversion from Mondopoint foot length (cm)
+      const uk = Math.round((footLengthCm - 21.5) * 1.25 * 2) / 2;
+      const clampedUk = Math.max(4, Math.min(13, uk));
+      return {
+        productDomain: "footwear",
+        available: true,
+        recommendedSize: `UK ${clampedUk} (EU ${Math.round(clampedUk + 33)})`,
+        alternativeSize: `UK ${clampedUk + 0.5}`,
+        confidence: "Moderate (Brand-Chart Reference)",
+        dataSource: `${listing.brandName || "Standard"} Footwear Reference Chart`,
+        note: `Estimated from foot length ${footLengthCm} cm. Confirm brand-specific last width if between sizes.`,
+      };
+    }
     return {
       productDomain: "footwear",
       available: false,

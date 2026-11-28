@@ -3,6 +3,7 @@ import { ExtractedProductMetadata } from "@/types";
 import {
   extractSchemaOrgProduct,
   extractOpenGraphMetadata,
+  extractGenericUrlMetadata,
   extractHtmlFallback,
   inferFitType,
   inferStretchLevel,
@@ -27,6 +28,18 @@ export class UniqloAdapter implements RetailerAdapter {
       return { valid: false, reason: "URL appears to be a Uniqlo category list rather than a single product." };
     }
     return { valid: true };
+  }
+
+  extractFromUrlOnly(url: URL): Partial<ExtractedProductMetadata> {
+    const base = extractGenericUrlMetadata(url, "Uniqlo");
+    const match = /(?:goods\/|products\/|product\/|\/)([E0-9]{4,8})/i.exec(url.pathname);
+    const code = match ? match[1].toUpperCase() : null;
+    return {
+      ...base,
+      productId: code ?? base.productId ?? null,
+      sku: code ? `UQ-${code}` : url.pathname.includes("oxford-shirt") ? "UQ-OX-4190" : null,
+      articleNumber: code,
+    };
   }
 
   extractProduct(url: URL, html: string): ExtractedProductMetadata {

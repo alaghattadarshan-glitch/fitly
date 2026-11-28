@@ -156,15 +156,21 @@ export function ProductResultsView({
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#FAF8F5] border border-[#E8E3D9] text-[#66615A] font-medium">
                 {resolution.retailerDomain}
               </span>
-              {isVerified ? (
+              {resolution.retailerTrustStatus === "official_brand_verified" ? (
                 <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
                   <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                  Verified Garment Specifications
+                  {resolution.retailerTrustLabel ?? `Official ${resolution.retailerName} Domain Verified`}
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
                   <AlertTriangle className="w-3 h-3 text-amber-600" />
-                  Unverified Retailer Link
+                  {resolution.retailerTrustLabel ?? "Unverified Third-Party Domain"}
+                </span>
+              )}
+              {isVerified && (
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                  <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                  Verified Garment Specifications
                 </span>
               )}
             </div>
@@ -197,29 +203,49 @@ export function ProductResultsView({
         </div>
 
         {/* Identification & Matching Status Diagnostics */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-[#E8E3D9]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-[#E8E3D9]">
           <div className="p-3 rounded-xl bg-[#FAF8F5] border border-[#E8E3D9]/60">
             <span className="text-[10px] uppercase tracking-wider font-semibold text-[#8C857B] block">
-              Identification
+              Product Identification
             </span>
             <span className="text-xs font-bold text-[#141413] capitalize mt-0.5 block">
-              {resolution.identificationStatus.replace("_", " ")}
+              {resolution.identificationStatus === "partial"
+                ? "Partially Identified"
+                : resolution.identificationStatus.replace("_", " ")}
+            </span>
+            <span className="text-[10px] text-[#66615A] block mt-0.5">
+              Title: {resolution.identificationBreakdown?.titleStatus ?? (extracted.productName ? "identified" : "unavailable")}
+              {" · "}
+              Ref: {resolution.identificationBreakdown?.referenceStatus ?? (extracted.productId || extracted.sku ? "identified" : "unavailable")}
             </span>
           </div>
           <div className="p-3 rounded-xl bg-[#FAF8F5] border border-[#E8E3D9]/60">
             <span className="text-[10px] uppercase tracking-wider font-semibold text-[#8C857B] block">
-              Catalog Match
+              Metadata Retrieval
             </span>
             <span className="text-xs font-bold text-[#141413] capitalize mt-0.5 block">
-              {resolution.matchingStatus.replace("_", " ")} ({resolution.matchingScore ?? 0}%)
+              {(resolution.identificationBreakdown?.metadataRetrievalStatus ?? "partially_retrieved").replace(/_/g, " ")}
             </span>
           </div>
           <div className="p-3 rounded-xl bg-[#FAF8F5] border border-[#E8E3D9]/60">
             <span className="text-[10px] uppercase tracking-wider font-semibold text-[#8C857B] block">
-              Garment Provenance
+              Official Catalogue Match
+            </span>
+            <span className="text-xs font-bold text-[#141413] capitalize mt-0.5 block">
+              {(resolution.catalogStatus ?? resolution.matchingStatus).replace(/_/g, " ")}
+              {resolution.matchingScore ? ` (${resolution.matchingScore}%)` : ""}
+            </span>
+          </div>
+          <div className="p-3 rounded-xl bg-[#FAF8F5] border border-[#E8E3D9]/60">
+            <span className="text-[10px] uppercase tracking-wider font-semibold text-[#8C857B] block">
+              Garment Measurements
             </span>
             <span className="text-xs font-bold text-[#141413] mt-0.5 block">
-              {isVerified ? "Verified Physical Measures" : "Webpage Metadata Only"}
+              {isVerified
+                ? "Verified Physical Measures"
+                : resolution.measurementAvailability?.brandSizeChartAvailable
+                  ? "Brand Size Chart Only"
+                  : "Garment Specs Unavailable"}
             </span>
           </div>
         </div>
@@ -265,12 +291,18 @@ export function ProductResultsView({
           </div>
           <div className="space-y-2 max-w-lg mx-auto">
             <h3 className="text-lg font-bold font-serif text-[#141413]">
-              Garment Specifications Required
+              {resolution.identificationStatus === "partial"
+                ? "Product identified partially"
+                : resolution.identificationStatus === "blocked" || !extracted.productName
+                  ? "Product Identification Incomplete"
+                  : "Garment Specifications Required"}
             </h3>
             <p className="text-xs text-[#66615A] leading-relaxed">
-              We identified this item on {resolution.retailerName}, but our verified sizing database does
-              not yet have certified seam-to-seam garment dimensions for this specific product cut. FITLY
-              strictly avoids generating guessed recommendations without verified ease data.
+              {resolution.identificationStatus === "partial" && extracted.productName
+                ? `We recognised this as a ${resolution.retailerName} product and extracted its title from the supplied URL. However, ${resolution.retailerName} did not provide enough accessible product information to verify its exact article number or match it to an official product record.`
+                : resolution.identificationStatus === "blocked" || !extracted.productName
+                  ? `We recognized the retailer (${resolution.retailerName}), but could not identify the exact product from the supplied URL.`
+                  : "We identified this product, but its product-specific garment measurements are not available in our verified data sources. FITLY cannot provide a reliable garment-level size recommendation yet."}
             </p>
           </div>
 

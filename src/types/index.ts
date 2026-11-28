@@ -431,13 +431,34 @@ export type MatchingStatus =
   | "no_match"
   | "manual_entry";
 
+export type RetailerTrustStatus =
+  | "official_brand_verified"
+  | "recognized_authorized_retailer"
+  | "unknown_third_party_retailer"
+  | "unverified_or_suspicious";
+
+export type CatalogStatus =
+  | "exact_product_match"
+  | "probable_product_match"
+  | "similar_product"
+  | "not_in_catalog"
+  | "catalog_unavailable"
+  | "identification_incomplete";
+
 export interface ExtractedProductMetadata {
   brandName: string | null;
   productName: string | null;
   description: string | null;
   productUrl: string;
   imageUrl: string | null;
+  images?: string[];
   sku: string | null;
+  productId?: string | null;
+  referenceCode?: string | null;
+  articleNumber?: string | null;
+  colour?: string | null;
+  material?: string | null;
+  sizeGuideUrl?: string | null;
   category: string | null;
   availableSizes: string[];
   fitType: string | null;
