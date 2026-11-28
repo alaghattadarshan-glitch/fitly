@@ -83,19 +83,32 @@ export function evaluateAuthenticityRisk(params: {
       confidenceAndLimitations: "Title alignment alone is insufficient; verify the exact article/model code.",
     });
   } else {
-    warningsAndMissing.push("No exact official brand catalogue record was matched for the supplied identifiers.");
+    const isUnavailable = officialComparison.classification === "OFFICIAL_CATALOGUE_UNAVAILABLE";
+    const isDiscontinued = officialComparison.classification === "PRODUCT_DISCONTINUED";
+    warningsAndMissing.push(
+      isUnavailable
+        ? "Official brand catalogue was unavailable during this check; search failure does not indicate counterfeit."
+        : isDiscontinued
+          ? "Product appears discontinued; active official catalogue entry may not exist."
+          : "No exact official brand catalogue record was matched for the supplied identifiers."
+    );
     evidenceItems.push({
       id: "ev-official-missing",
       dimension: "Official Catalogue Match",
       evidenceCategory: "product_identity",
       polarity: "missing",
-      summary: "No matching official catalogue record found. Absence of a match does not prove a counterfeit item.",
+      summary: isUnavailable
+        ? "Official brand catalogue could not be reached. Unavailability does not indicate a counterfeit item."
+        : isDiscontinued
+          ? "Product appears discontinued. Discontinuation does not indicate a counterfeit item."
+          : "No matching official catalogue record found. Absence of a match does not prove a counterfeit item.",
       sourceName: "FITLY Official Reference Catalogue",
       sourceType: "official_catalogue",
       sourceUrl: null,
       retrievedAt: now,
-      isOfficialSource: true,
+      isOfficialSource: false,
       isSellerSupplied: false,
+      dataOrigin: "unavailable_information",
       verificationStatus: "unverified",
       confidenceAndLimitations: "Catalogue coverage is limited to verified reference records.",
     });

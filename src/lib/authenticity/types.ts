@@ -27,6 +27,21 @@ export type DataOrigin =
   | "fitly_derived_calculation"
   | "unavailable_information";
 
+export interface FulfilmentDetails {
+  sellerFulfilment: string | null;
+  marketplaceFulfilment: string | null;
+  flipkartAssured: boolean | null;
+  logisticsInfo: string | null;
+}
+
+export interface RatingSourceRecord {
+  source: string;
+  ratingValue: number | null;
+  ratingCount: number | null;
+  reviewCount: number | null;
+  retrievedAt: string;
+}
+
 export interface MarketplaceListingData {
   marketplace: MarketplaceId;
   marketplaceLabel: string;
@@ -47,11 +62,19 @@ export interface MarketplaceListingData {
   sellerRatingCount: number | null;
   sellerTenure: string | null;
   fulfilmentInfo: string | null;
+  fulfilmentDetails?: FulfilmentDetails;
   productRating: number | null;
+  ratingSources?: RatingSourceRecord[];
+  ratingDiscrepancyNote?: string | null;
   productIdentifier: string | null;
   modelNumber: string | null;
   articleNumber: string | null;
   sku: string | null;
+  marketplaceStyleCode?: string | null;
+  brandSku?: string | null;
+  brandArticleNumber?: string | null;
+  brandModelNumber?: string | null;
+  isDiscontinued?: boolean;
   colour: string | null;
   availableSizes: string[];
   specifications: Record<string, string>;
@@ -93,7 +116,17 @@ export type OfficialMatchClassification =
   | "PROBABLE_PRODUCT_MATCH"
   | "SIMILAR_PRODUCT_NOT_EXACT"
   | "NO_OFFICIAL_MATCH_FOUND"
+  | "OFFICIAL_CATALOGUE_UNAVAILABLE"
+  | "PRODUCT_DISCONTINUED"
   | "INSUFFICIENT_INFORMATION";
+
+export interface OfficialSearchTrace {
+  query: string;
+  sourceName: string;
+  sourceUrl: string | null;
+  status: "matched" | "no_match" | "unavailable";
+  retrievedAt: string;
+}
 
 export interface OfficialComparisonResult {
   matchStatus: "exact_article_match" | "partial_attribute_match" | "no_official_match_found";
@@ -106,6 +139,7 @@ export interface OfficialComparisonResult {
   matchExplanation: string;
   evidenceSource: string;
   retrievedAt: string;
+  searchesExecuted?: OfficialSearchTrace[];
   imageComparison: {
     status: "compared" | "insufficient_images";
     similarityNote: string;
@@ -135,6 +169,8 @@ export interface SellerVerificationResult {
     sourceType: "official_brand_directory" | "marketplace_listing" | "independent";
     sourceUrl: string | null;
     retrievedAt: string;
+    exactEvidence?: string;
+    verificationStatus?: "verified" | "unverified" | "disputed";
   }>;
   explanation: string;
 }

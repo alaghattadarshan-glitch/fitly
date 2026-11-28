@@ -11,7 +11,14 @@
  *  - Falls back to user-supplied manual details when a marketplace blocks automated fetch.
  */
 
-import { MarketplaceId, MarketplaceListingData, ProductDomain } from "./types";
+import dns from "node:dns/promises";
+import {
+  FulfilmentDetails,
+  MarketplaceId,
+  MarketplaceListingData,
+  ProductDomain,
+  RatingSourceRecord,
+} from "./types";
 
 export interface ManualListingOverrides {
   productTitle?: string;
@@ -57,6 +64,52 @@ const BLOCKED_HOST_PATTERNS = [
   /\.internal$/i,
 ];
 
+export function isPrivateOrReservedIp(ip: string): boolean {
+  const clean = ip.replace(/^\[|\]$/g, "").toLowerCase();
+  const ipv4 = clean.startsWith("::ffff:") ? clean.slice(7) : clean;
+  if (
+    /^127\./.test(ipv4) ||
+    /^10\./.test(ipv4) ||
+    /^192\.168\./.test(ipv4) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(ipv4) ||
+    /^169\.254\./.test(ipv4) ||
+    /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(ipv4) ||
+    ipv4 === "0.0.0.0"
+  ) {
+    return true;
+  }
+  if (
+    clean === "::1" ||
+    clean === "::" ||
+    clean.startsWith("fc") ||
+    clean.startsWith("fd") ||
+    clean.startsWith("fe80:")
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function validateRedirectLocation(
+  locationHeader: string,
+  baseUrl: URL
+): { allowed: boolean; targetUrl?: URL; reason?: string } {
+  let resolved: URL;
+  try {
+    resolved = new URL(locationHeader, baseUrl);
+  } catch {
+    return { allowed: false, reason: "Malformed redirect Location header." };
+  }
+  const check = validateAuthenticityUrl(resolved.toString());
+  if (!check.valid || !check.url) {
+    return { allowed: false, reason: check.error || "Redirect target blocked by SSRF policy." };
+  }
+  if (isPrivateOrReservedIp(check.url.hostname)) {
+    return { allowed: false, reason: "Redirect to private or reserved IP address is blocked." };
+  }
+  return { allowed: true, targetUrl: check.url };
+}
+
 export function validateAuthenticityUrl(rawUrl: string): {
   valid: boolean;
   url?: URL;
@@ -81,7 +134,7 @@ export function validateAuthenticityUrl(rawUrl: string): {
   }
 
   const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
-  if (BLOCKED_HOST_PATTERNS.some((rx) => rx.test(host))) {
+  if (BLOCKED_HOST_PATTERNS.some((rx) => rx.test(host)) || isPrivateOrReservedIp(host)) {
     return { valid: false, error: "Internal or private network URLs are blocked for security." };
   }
 
@@ -206,7 +259,7 @@ function findProductLdNodes(node: unknown): Record<string, unknown>[] {
   return results;
 }
 
-function parsePublicHtmlMetadata(html: string, marketplacePid: string | null): {
+export function parsePublicHtmlMetadata(html: string, marketplacePid: string | null): {
   title: string | null;
   brand: string | null;
   description: string | null;
@@ -219,14 +272,20 @@ function parsePublicHtmlMetadata(html: string, marketplacePid: string | null): {
   sellerRating: number | null;
   sellerTenure: string | null;
   fulfilmentInfo: string | null;
+  fulfilmentDetails: FulfilmentDetails;
   productRating: number | null;
+  ratingSources: RatingSourceRecord[];
+  ratingDiscrepancyNote: string | null;
   returnPolicy: string | null;
   colour: string | null;
   sku: string | null;
+  marketplaceStyleCode: string | null;
   articleNumber: string | null;
   rawOffers: string[];
+  isDiscontinued: boolean;
   isBlockedChallenge: boolean;
 } {
+  const now = new Date().toISOString();
   const lower = html.toLowerCase();
   const hasProductStructuredData =
     html.includes('"@type":"Product"') ||
@@ -253,12 +312,22 @@ function parsePublicHtmlMetadata(html: string, marketplacePid: string | null): {
       sellerRating: null,
       sellerTenure: null,
       fulfilmentInfo: null,
+      fulfilmentDetails: {
+        sellerFulfilment: null,
+        marketplaceFulfilment: null,
+        flipkartAssured: null,
+        logisticsInfo: null,
+      },
       productRating: null,
+      ratingSources: [],
+      ratingDiscrepancyNote: null,
       returnPolicy: null,
       colour: null,
       sku: null,
+      marketplaceStyleCode: null,
       articleNumber: null,
       rawOffers: [],
+      isDiscontinued: false,
       isBlockedChallenge: true,
     };
   }
@@ -274,13 +343,18 @@ function parsePublicHtmlMetadata(html: string, marketplacePid: string | null): {
   let priceInr: number | null = null;
   let mrpInr: number | null = null;
   let sku: string | null = null;
-  let articleNumber: string | null = null;
+  let marketplaceStyleCode: string | null = null;
   let seller: string | null = null;
   let sellerId: string | null = null;
   let sellerRating: number | null = null;
   let sellerTenure: string | null = null;
-  let fulfilmentInfo: string | null = null;
+  let sellerFulfilment: string | null = null;
+  let marketplaceFulfilment: string | null = null;
+  let flipkartAssured: boolean | null = null;
+  let logisticsInfo: string | null = null;
   let productRating: number | null = null;
+  const ratingSources: RatingSourceRecord[] = [];
+  let ratingDiscrepancyNote: string | null = null;
   let returnPolicy: string | null = null;
   let colour: string | null = null;
   const images: string[] = [];
@@ -311,8 +385,18 @@ function parsePublicHtmlMetadata(html: string, marketplacePid: string | null): {
           images.push(prod.image);
         }
         if (prod.aggregateRating && typeof prod.aggregateRating === "object") {
-          const rv = parseFloat(String((prod.aggregateRating as Record<string, unknown>).ratingValue || ""));
+          const agg = prod.aggregateRating as Record<string, unknown>;
+          const rv = parseFloat(String(agg.ratingValue || ""));
+          const rc = parseInt(String(agg.ratingCount || ""), 10);
+          const revC = parseInt(String(agg.reviewCount || ""), 10);
           if (!isNaN(rv) && rv > 0) productRating = rv;
+          ratingSources.push({
+            source: "JSON-LD Structured Data",
+            ratingValue: !isNaN(rv) && rv > 0 ? rv : null,
+            ratingCount: !isNaN(rc) ? rc : null,
+            reviewCount: !isNaN(revC) ? revC : null,
+            retrievedAt: now,
+          });
         }
         if (prod.offers && typeof prod.offers === "object") {
           const offers = prod.offers as Record<string, unknown>;
@@ -320,6 +404,13 @@ function parsePublicHtmlMetadata(html: string, marketplacePid: string | null): {
           if (!isNaN(p) && p > 0) priceInr = p;
           if (offers.seller && typeof offers.seller === "object") {
             seller = String((offers.seller as Record<string, unknown>).name || "") || null;
+          }
+          if (offers.shippingDetails && typeof offers.shippingDetails === "object") {
+            const sd = offers.shippingDetails as Record<string, unknown>;
+            if (sd.shippingRate && typeof sd.shippingRate === "object") {
+              const rate = (sd.shippingRate as Record<string, unknown>).value;
+              if (rate === 0 || rate === "0") logisticsInfo = "Free shipping listed";
+            }
           }
           if (offers.hasMerchantReturnPolicy && typeof offers.hasMerchantReturnPolicy === "object") {
             const rp = offers.hasMerchantReturnPolicy as Record<string, unknown>;
@@ -330,7 +421,7 @@ function parsePublicHtmlMetadata(html: string, marketplacePid: string | null): {
         }
       }
     } catch {
-      // Ignore malformed JSON-LD
+      // Ignore malformed JSON-LD gracefully
     }
   }
 
@@ -361,24 +452,56 @@ function parsePublicHtmlMetadata(html: string, marketplacePid: string | null): {
       }
       const sellerIdMatch = stateStr.match(/"sellerId":"([a-f0-9]+)"/i);
       if (sellerIdMatch) sellerId = sellerIdMatch[1];
-      if (/"isFBF":true/.test(stateStr)) {
-        fulfilmentInfo = "Fulfilled by Flipkart (F-Assured)";
+
+      // Strictly separate Flipkart fulfilment (isFBF) from Flipkart Assured badge
+      if (/"isFBF"\s*:\s*true/i.test(stateStr) || /"Fulfilled by Flipkart"/i.test(stateStr)) {
+        marketplaceFulfilment = "Fulfilled by Flipkart";
       }
+      if (/"(?:isFAssured|fAssured)"\s*:\s*true/i.test(stateStr)) {
+        flipkartAssured = true;
+      } else if (/"(?:isFAssured|fAssured)"\s*:\s*false/i.test(stateStr)) {
+        flipkartAssured = false;
+      }
+
       const sellerBlockMatch = stateStr.match(
         /"label_1":\{"value":\{"text":"([\d.]+)"\}\}[^}]*"icon_0":\{"value":\{"name":"SellOnFlipkartIcon"\}\}[^}]*"label_0":\{"value":\{"text":"Fulfilled by ([^"]+)"\}\}/
       );
       if (sellerBlockMatch) {
         sellerRating = parseFloat(sellerBlockMatch[1]);
         seller = sellerBlockMatch[2].trim();
+        sellerFulfilment = `Fulfilled by ${seller}`;
       } else {
         const fulfilledByMatch = stateStr.match(/"text":"Fulfilled by ([^"]+)"/);
-        if (fulfilledByMatch && !seller) seller = fulfilledByMatch[1].trim();
+        if (fulfilledByMatch) {
+          const name = fulfilledByMatch[1].trim();
+          if (name.toLowerCase() === "flipkart") {
+            marketplaceFulfilment = "Fulfilled by Flipkart";
+          } else {
+            if (!seller) seller = name;
+            sellerFulfilment = `Fulfilled by ${name}`;
+          }
+        }
       }
       const tenureMatch = stateStr.match(/"text":"(\d+\s+(?:year|years|month|months)\s+with Flipkart)"/i);
       if (tenureMatch) sellerTenure = tenureMatch[1];
 
+      // Extract visible/state rating if distinct from JSON-LD
+      const stateRatingMatch = stateStr.match(/"overallRating"\s*:\s*\{[^}]*"average"\s*:\s*([\d.]+)[^}]*"count"\s*:\s*(\d+)/);
+      if (stateRatingMatch) {
+        const srVal = parseFloat(stateRatingMatch[1]);
+        const srCnt = parseInt(stateRatingMatch[2], 10);
+        ratingSources.push({
+          source: "Marketplace Page State",
+          ratingValue: !isNaN(srVal) ? srVal : null,
+          ratingCount: !isNaN(srCnt) ? srCnt : null,
+          reviewCount: null,
+          retrievedAt: now,
+        });
+      }
+
+      // Extract Flipkart Style Code into marketplaceStyleCode ONLY (never auto-promote to brandArticleNumber)
       const styleMatch = stateStr.match(/"Style Code"[\s\S]{0,400}?"text":\["([A-Z0-9-]{4,16})"\]/);
-      if (styleMatch) articleNumber = styleMatch[1];
+      if (styleMatch) marketplaceStyleCode = styleMatch[1];
 
       const nepMatch = stateStr.match(/"nepPrice":(\d+)/);
       const bankOfferMatch = stateStr.match(/"contentTitle":"([^"]*Cashback[^"]*|[^"]*Card[^"]*)"/i);
@@ -391,15 +514,36 @@ function parsePublicHtmlMetadata(html: string, marketplacePid: string | null): {
     }
   }
 
+  // Detect rating count discrepancies across sources without merging ratings & reviews
+  if (ratingSources.length > 1) {
+    const counts = ratingSources.map((r) => r.ratingCount).filter((c): c is number => c !== null);
+    if (counts.length > 1 && new Set(counts).size > 1) {
+      ratingDiscrepancyNote = `Rating counts differ across retrieved sources (${ratingSources
+        .map((r) => `${r.source}: ${r.ratingCount ?? "—"} ratings`)
+        .join(" vs. ")}). Preserved separately without merging.`;
+    }
+  }
+
   // Never treat Flipkart PID as manufacturer articleNumber
   if (sku && marketplacePid && sku.toUpperCase() === marketplacePid.toUpperCase()) {
     sku = null;
   }
 
+  const isDiscontinued =
+    lower.includes("permanently discontinued") ||
+    lower.includes("product is discontinued") ||
+    lower.includes("no longer manufactured");
+
   const discountText =
     mrpInr && priceInr && mrpInr > priceInr
       ? `${Math.round(((mrpInr - priceInr) / mrpInr) * 100)}% off`
       : null;
+
+  const fulfilmentParts = [
+    marketplaceFulfilment,
+    sellerFulfilment,
+    flipkartAssured === true ? "Flipkart Assured" : null,
+  ].filter(Boolean);
 
   return {
     title: ldTitle || ogTitle || titleTag,
@@ -413,13 +557,23 @@ function parsePublicHtmlMetadata(html: string, marketplacePid: string | null): {
     sellerId,
     sellerRating,
     sellerTenure,
-    fulfilmentInfo,
+    fulfilmentInfo: fulfilmentParts.length > 0 ? fulfilmentParts.join(" · ") : null,
+    fulfilmentDetails: {
+      sellerFulfilment,
+      marketplaceFulfilment,
+      flipkartAssured,
+      logisticsInfo,
+    },
     productRating,
+    ratingSources,
+    ratingDiscrepancyNote,
     returnPolicy,
     colour,
     sku,
-    articleNumber,
+    marketplaceStyleCode,
+    articleNumber: null,
     rawOffers,
+    isDiscontinued,
     isBlockedChallenge: false,
   };
 }
@@ -456,16 +610,41 @@ export async function fetchMarketplaceListing(params: {
     sellerRating: null as number | null,
     sellerTenure: null as string | null,
     fulfilmentInfo: null as string | null,
+    fulfilmentDetails: {
+      sellerFulfilment: null as string | null,
+      marketplaceFulfilment: null as string | null,
+      flipkartAssured: null as boolean | null,
+      logisticsInfo: null as string | null,
+    },
     productRating: null as number | null,
+    ratingSources: [] as RatingSourceRecord[],
+    ratingDiscrepancyNote: null as string | null,
     returnPolicy: null as string | null,
     colour: null as string | null,
     sku: null as string | null,
+    marketplaceStyleCode: null as string | null,
     articleNumber: null as string | null,
     rawOffers: [] as string[],
+    isDiscontinued: false,
   };
 
   if (!params.skipNetworkFetch) {
     try {
+      // DNS rebinding guard: verify resolved IP is not private/loopback/link-local
+      if (!isPrivateOrReservedIp(check.url.hostname)) {
+        try {
+          const resolved = await dns.lookup(check.url.hostname, { all: true });
+          if (resolved.some((r) => isPrivateOrReservedIp(r.address))) {
+            return {
+              valid: false,
+              error: "Target hostname resolved to a private or internal IP address and was blocked.",
+            };
+          }
+        } catch {
+          // If DNS lookup fails locally, let fetch handle/report connectivity failure cleanly
+        }
+      }
+
       const res = await fetch(check.url.toString(), {
         method: "GET",
         headers: {
@@ -477,7 +656,20 @@ export async function fetchMarketplaceListing(params: {
         signal: AbortSignal.timeout(6500),
       });
 
-      if (res.status >= 200 && res.status < 300) {
+      if (res.status >= 300 && res.status < 400) {
+        const loc = res.headers.get("location");
+        if (loc) {
+          const redirCheck = validateRedirectLocation(loc, check.url);
+          if (!redirCheck.allowed) {
+            return {
+              valid: false,
+              error: redirCheck.reason || "Unsafe redirect blocked.",
+            };
+          }
+        }
+        retrievalStatus = "blocked_or_unavailable";
+        retrievalNote = `Marketplace returned HTTP ${res.status} redirect. Automatic retrieval did not follow redirects; please retry with the final product URL.`;
+      } else if (res.status >= 200 && res.status < 300) {
         const html = (await res.text()).slice(0, 2_000_000);
         const parsed = parsePublicHtmlMetadata(html, hints.marketplacePid);
         if (parsed.isBlockedChallenge) {
@@ -538,11 +730,19 @@ export async function fetchMarketplaceListing(params: {
     sellerRatingCount: null,
     sellerTenure: fetched.sellerTenure,
     fulfilmentInfo: fetched.fulfilmentInfo,
+    fulfilmentDetails: fetched.fulfilmentDetails,
     productRating: fetched.productRating,
+    ratingSources: fetched.ratingSources,
+    ratingDiscrepancyNote: fetched.ratingDiscrepancyNote,
     productIdentifier: articleNumber,
     modelNumber,
     articleNumber,
     sku: fetched.sku || articleNumber,
+    marketplaceStyleCode: fetched.marketplaceStyleCode,
+    brandSku: m.articleNumber?.trim() || (check.marketplace === "official_brand" ? fetched.sku : null),
+    brandArticleNumber: m.articleNumber?.trim() || (check.marketplace === "official_brand" ? articleNumber : null),
+    brandModelNumber: m.modelNumber?.trim() || (check.marketplace === "official_brand" ? modelNumber : null),
+    isDiscontinued: fetched.isDiscontinued,
     colour: m.colour?.trim() || fetched.colour || null,
     availableSizes: [],
     specifications: {},
