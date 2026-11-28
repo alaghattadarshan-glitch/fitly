@@ -18,6 +18,15 @@ export type RetrievalStatus =
   | "blocked_or_unavailable"
   | "manual_only";
 
+export type DataOrigin =
+  | "live_marketplace_data"
+  | "official_brand_data"
+  | "authorized_retailer_data"
+  | "seeded_development_data"
+  | "user_provided_information"
+  | "fitly_derived_calculation"
+  | "unavailable_information";
+
 export interface MarketplaceListingData {
   marketplace: MarketplaceId;
   marketplaceLabel: string;
@@ -74,6 +83,7 @@ export interface OfficialBrandProductRecord {
   officialUrl: string;
   officialImageUrl: string | null;
   sourceName: string;
+  dataOrigin?: DataOrigin;
   verificationStatus: "verified" | "unverified" | "disputed";
   lastVerifiedAt: string;
 }
@@ -163,6 +173,7 @@ export interface AuthenticityEvidenceItem {
   retrievedAt: string;
   isOfficialSource: boolean;
   isSellerSupplied: boolean;
+  dataOrigin?: DataOrigin;
   verificationStatus: "verified" | "unverified" | "disputed";
   confidenceAndLimitations: string;
 }

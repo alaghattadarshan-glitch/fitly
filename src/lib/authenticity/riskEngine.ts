@@ -51,12 +51,19 @@ export function evaluateAuthenticityRisk(params: {
       sourceType: "official_catalogue",
       sourceUrl: officialComparison.matchedProduct.officialUrl,
       retrievedAt: now,
-      isOfficialSource: true,
+      isOfficialSource: officialComparison.matchedProduct.dataOrigin !== "seeded_development_data",
       isSellerSupplied: isListingSelfReported,
-      verificationStatus: officialComparison.matchedProduct.verificationStatus,
-      confidenceAndLimitations: isListingSelfReported
-        ? "Identifier was supplied manually rather than retrieved directly from marketplace; physical label check recommended."
-        : "Matched against official reference catalogue.",
+      dataOrigin: officialComparison.matchedProduct.dataOrigin ?? "official_brand_data",
+      verificationStatus:
+        officialComparison.matchedProduct.dataOrigin === "seeded_development_data"
+          ? "unverified"
+          : officialComparison.matchedProduct.verificationStatus,
+      confidenceAndLimitations:
+        officialComparison.matchedProduct.dataOrigin === "seeded_development_data"
+          ? "Matched against FITLY seeded development reference catalogue (not a live official brand API lookup)."
+          : isListingSelfReported
+            ? "Identifier was supplied manually rather than retrieved directly from marketplace; physical label check recommended."
+            : "Matched against official reference catalogue.",
     });
   } else if (officialComparison.matchStatus === "partial_attribute_match" && officialComparison.matchedProduct) {
     score += 15;

@@ -82,7 +82,10 @@ export async function verifySeller(listing: MarketplaceListingData): Promise<Sel
         returnConditions: listing.returnPolicy,
         verificationSources: [
           {
-            sourceName: `${listing.brandName} Authorized Seller Directory`,
+            sourceName:
+              authMatch.dataOrigin === "seeded_development_data"
+                ? `${listing.brandName} Authorized Seller Directory (Seeded Dev Reference)`
+                : `${listing.brandName} Authorized Seller Directory`,
             sourceType: "official_brand_directory",
             sourceUrl: authMatch.authorizationSourceUrl,
             retrievedAt: now,

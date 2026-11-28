@@ -8,6 +8,7 @@
 import { query, isNeonConfigured } from "../client";
 import {
   AuthenticityReport,
+  DataOrigin,
   OfficialBrandProductRecord,
   PhysicalUploadVerification,
 } from "@/lib/authenticity/types";
@@ -19,6 +20,7 @@ export interface AuthorizedSellerRecord {
   marketplace: string | null;
   gstin: string | null;
   authorizationSourceUrl: string | null;
+  dataOrigin?: DataOrigin;
   verificationStatus: "verified" | "unverified" | "disputed";
 }
 
@@ -51,7 +53,8 @@ const SEED_OFFICIAL_PRODUCTS: OfficialBrandProductRecord[] = [
     },
     officialUrl: "https://www.adidas.co.in/ultraboost-light-shoes/HQ6339.html",
     officialImageUrl: null,
-    sourceName: "Adidas India Official Reference Spec",
+    sourceName: "Adidas India Reference Spec (Seeded Dev Reference)",
+    dataOrigin: "seeded_development_data",
     verificationStatus: "verified",
     lastVerifiedAt: "2026-11-01T00:00:00.000Z",
   },
@@ -74,7 +77,8 @@ const SEED_OFFICIAL_PRODUCTS: OfficialBrandProductRecord[] = [
     },
     officialUrl: "https://www.nike.com/in/t/air-force-1-07-shoes-WrLlWX/CW2288-111",
     officialImageUrl: null,
-    sourceName: "Nike India Official Reference Spec",
+    sourceName: "Nike India Reference Spec (Seeded Dev Reference)",
+    dataOrigin: "seeded_development_data",
     verificationStatus: "verified",
     lastVerifiedAt: "2026-11-01T00:00:00.000Z",
   },
@@ -97,7 +101,8 @@ const SEED_OFFICIAL_PRODUCTS: OfficialBrandProductRecord[] = [
     },
     officialUrl: "https://www.levi.in/501-original-fit-jeans/005010114",
     officialImageUrl: null,
-    sourceName: "Levi's India Official Reference Spec",
+    sourceName: "Levi's India Reference Spec (Seeded Dev Reference)",
+    dataOrigin: "seeded_development_data",
     verificationStatus: "verified",
     lastVerifiedAt: "2026-11-01T00:00:00.000Z",
   },
@@ -120,7 +125,8 @@ const SEED_OFFICIAL_PRODUCTS: OfficialBrandProductRecord[] = [
     },
     officialUrl: "https://in.puma.com/in/en/pd/velocity-nitro-3-mens-running-shoes/377748",
     officialImageUrl: null,
-    sourceName: "PUMA India Official Reference Spec",
+    sourceName: "PUMA India Reference Spec (Seeded Dev Reference)",
+    dataOrigin: "seeded_development_data",
     verificationStatus: "verified",
     lastVerifiedAt: "2026-11-01T00:00:00.000Z",
   },
@@ -202,6 +208,7 @@ const SEED_AUTHORIZED_SELLERS: AuthorizedSellerRecord[] = [
     marketplace: "amazon_india",
     gstin: null,
     authorizationSourceUrl: "https://www.adidas.co.in",
+    dataOrigin: "seeded_development_data",
     verificationStatus: "verified",
   },
   {
@@ -211,6 +218,7 @@ const SEED_AUTHORIZED_SELLERS: AuthorizedSellerRecord[] = [
     marketplace: "flipkart",
     gstin: null,
     authorizationSourceUrl: "https://in.puma.com",
+    dataOrigin: "seeded_development_data",
     verificationStatus: "verified",
   },
   {
@@ -220,6 +228,7 @@ const SEED_AUTHORIZED_SELLERS: AuthorizedSellerRecord[] = [
     marketplace: "myntra",
     gstin: null,
     authorizationSourceUrl: "https://www.levi.in",
+    dataOrigin: "seeded_development_data",
     verificationStatus: "verified",
   },
 ];

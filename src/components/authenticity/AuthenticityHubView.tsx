@@ -227,6 +227,41 @@ export function AuthenticityHubView({ initialHistory }: AuthenticityHubViewProps
               <span className="inline-block px-2.5 py-1 rounded-sm bg-[#F3EFE9] border border-[#E3DDCF] text-[11px] font-mono text-[#141413]">
                 {report.sellerVerification.classificationLabel}
               </span>
+              <dl className="space-y-1.5 text-xs pt-1">
+                <div className="flex justify-between py-1 border-b border-[#F0ECE4]">
+                  <dt className="text-[#66615A]">Seller Name</dt>
+                  <dd className="font-semibold text-[#141413]">
+                    {report.sellerVerification.sellerName || "Unavailable"}
+                  </dd>
+                </div>
+                {report.sellerVerification.sellerIdentifier && (
+                  <div className="flex justify-between py-1 border-b border-[#F0ECE4]">
+                    <dt className="text-[#66615A]">Seller ID</dt>
+                    <dd className="font-mono text-[#141413]">{report.sellerVerification.sellerIdentifier}</dd>
+                  </div>
+                )}
+                {(report.listing.sellerRating || report.listing.sellerTenure) && (
+                  <div className="flex justify-between py-1 border-b border-[#F0ECE4]">
+                    <dt className="text-[#66615A]">Marketplace Rating / Tenure</dt>
+                    <dd className="text-[#141413]">
+                      {report.listing.sellerRating ? `${report.listing.sellerRating}★` : "—"}
+                      {report.listing.sellerTenure ? ` · ${report.listing.sellerTenure}` : ""}
+                    </dd>
+                  </div>
+                )}
+                {report.listing.fulfilmentInfo && (
+                  <div className="flex justify-between py-1 border-b border-[#F0ECE4]">
+                    <dt className="text-[#66615A]">Fulfilment</dt>
+                    <dd className="text-[#141413]">{report.listing.fulfilmentInfo}</dd>
+                  </div>
+                )}
+                {report.listing.returnPolicy && (
+                  <div className="flex justify-between py-1 border-b border-[#F0ECE4]">
+                    <dt className="text-[#66615A]">Return Policy</dt>
+                    <dd className="text-[#141413]">{report.listing.returnPolicy}</dd>
+                  </div>
+                )}
+              </dl>
               <p className="text-xs text-[#5C574F] leading-relaxed">{report.sellerVerification.explanation}</p>
               <p className="text-xs text-[#78716C]">
                 <strong>Warranty:</strong> {report.recommendation.warrantyAdvice}
@@ -290,6 +325,9 @@ export function AuthenticityHubView({ initialHistory }: AuthenticityHubViewProps
                       </span>
                     </div>
                     <p className="text-[#48443F]">{ev.summary}</p>
+                    <p className="text-[10px] text-[#78716C] font-mono">
+                      Source: {ev.sourceName} ({(ev.dataOrigin || (ev.isOfficialSource ? "official_brand_data" : "live_marketplace_data")).replace(/_/g, " ")}) &middot; {ev.verificationStatus}
+                    </p>
                   </div>
                 ))}
               </div>

@@ -311,3 +311,93 @@ test('Size Intelligence independence: returns size guidance regardless of price 
   assert.ok(guidance);
   assert.equal(typeof guidance.available, 'boolean');
 });
+
+test('Data Provenance: seeded reference records are explicitly tagged as seeded_development_data and never marked live verified', async () => {
+  const listing = makeBaseListing({
+    brandName: 'Adidas',
+    productTitle: 'Adidas Ultraboost Light Running Shoes',
+    sku: 'HQ6339',
+    articleNumber: 'HQ6339',
+    modelNumber: 'HQ6339',
+    sellerName: 'adidas India Marketing Private Limited',
+  });
+
+  const officialComparison = await discoverOfficialProduct(listing);
+  const sellerVerification = await verifySeller(listing);
+  const sizeGuidance = await getAuthenticitySizeGuidance({ userId: null, listing });
+  const report = evaluateAuthenticityRisk({
+    investigationId: 'inv-provenance-test',
+    listing,
+    officialComparison,
+    sellerVerification,
+    sizeGuidance,
+  });
+
+  const officialEv = report.evidenceItems.find((e) => e.id === 'ev-official-exact');
+  assert.ok(officialEv);
+  assert.equal(officialEv.dataOrigin, 'seeded_development_data');
+  assert.equal(officialEv.isOfficialSource, false);
+  assert.equal(officialEv.verificationStatus, 'unverified');
+  assert.ok(
+    sellerVerification.verificationSources[0]?.sourceName.includes('Seeded Dev Reference')
+  );
+});
+
+test('Failure Handling: blocked retrieval, missing official match, unknown seller, conflicting IDs, and unverified offers produce honest partial results', async () => {
+  // 1. Blocked retrieval / missing fields
+  const blockedListing = makeBaseListing({
+    retrievalStatus: 'blocked_or_unavailable',
+    retrievalNote: 'Marketplace returned HTTP 403.',
+    brandName: null,
+    productTitle: null,
+    sellerName: null,
+    sellerIdentifier: null,
+    mrpInr: null,
+    listedPriceInr: null,
+    articleNumber: null,
+    modelNumber: null,
+    sku: null,
+    rawOffers: ['Special Mystery Deal'],
+  });
+
+  const officialBlocked = await discoverOfficialProduct(blockedListing);
+  assert.equal(officialBlocked.classification, 'INSUFFICIENT_INFORMATION');
+
+  const sellerBlocked = await verifySeller(blockedListing);
+  assert.equal(sellerBlocked.classification, 'SELLER_INFORMATION_INSUFFICIENT');
+
+  const priceBlocked = evaluatePriceIntelligence({ listing: blockedListing, officialProduct: null });
+  assert.equal(priceBlocked.priceExplanationReason, 'insufficient_price_data');
+  assert.equal(priceBlocked.classifiedOffers[0]?.category, 'unverified_offer');
+
+  const sizeBlocked = await getAuthenticitySizeGuidance({ userId: null, listing: blockedListing });
+  const blockedReport = evaluateAuthenticityRisk({
+    investigationId: 'inv-blocked-test',
+    listing: blockedListing,
+    officialComparison: officialBlocked,
+    sellerVerification: sellerBlocked,
+    sizeGuidance: sizeBlocked,
+  });
+  assert.equal(blockedReport.outcome, 'INSUFFICIENT_EVIDENCE');
+
+  // 2. Conflicting identifiers (Adidas Ultraboost title with wrong article number)
+  const conflictListing = makeBaseListing({
+    brandName: 'Adidas',
+    productTitle: 'Adidas Ultraboost Light Running Shoes',
+    articleNumber: 'WRONG-9999',
+    modelNumber: 'WRONG-9999',
+    sku: 'WRONG-9999',
+    sellerName: 'HSAtlastradeFashion',
+  });
+  const officialConflict = await discoverOfficialProduct(conflictListing);
+  const sellerConflict = await verifySeller(conflictListing);
+  assert.equal(sellerConflict.classification, 'SELLER_IDENTITY_VERIFIED_AUTH_UNKNOWN');
+  const conflictReport = evaluateAuthenticityRisk({
+    investigationId: 'inv-conflict-test',
+    listing: conflictListing,
+    officialComparison: officialConflict,
+    sellerVerification: sellerConflict,
+    sizeGuidance: sizeBlocked,
+  });
+  assert.equal(conflictReport.outcome, 'POTENTIAL_RISK_INDICATORS');
+});
