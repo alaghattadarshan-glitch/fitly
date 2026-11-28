@@ -24,6 +24,8 @@ export interface MarketplaceListingData {
   listingUrl: string;
   retrievalStatus: RetrievalStatus;
   retrievalNote: string;
+  marketplaceListingId: string | null;
+  marketplacePid: string | null;
   productTitle: string | null;
   brandName: string | null;
   productCategory: string | null;
@@ -32,6 +34,11 @@ export interface MarketplaceListingData {
   productImages: string[];
   sellerName: string | null;
   sellerIdentifier: string | null;
+  sellerRating: number | null;
+  sellerRatingCount: number | null;
+  sellerTenure: string | null;
+  fulfilmentInfo: string | null;
+  productRating: number | null;
   productIdentifier: string | null;
   modelNumber: string | null;
   articleNumber: string | null;
@@ -39,8 +46,10 @@ export interface MarketplaceListingData {
   colour: string | null;
   availableSizes: string[];
   specifications: Record<string, string>;
+  mrpInr: number | null;
   listedPriceInr: number | null;
   discountText: string | null;
+  rawOffers: string[];
   returnPolicy: string | null;
   warrantyInfo: string | null;
   countryOfOrigin: string | null;
@@ -58,6 +67,9 @@ export interface OfficialBrandProductRecord {
   articleNumber: string | null;
   manufacturerSku: string | null;
   colourway: string | null;
+  officialMrpInr?: number | null;
+  officialCurrentPriceInr?: number | null;
+  officialPromotionalPriceInr?: number | null;
   specifications: Record<string, string>;
   officialUrl: string;
   officialImageUrl: string | null;
@@ -66,11 +78,24 @@ export interface OfficialBrandProductRecord {
   lastVerifiedAt: string;
 }
 
+export type OfficialMatchClassification =
+  | "EXACT_OFFICIAL_MATCH"
+  | "PROBABLE_PRODUCT_MATCH"
+  | "SIMILAR_PRODUCT_NOT_EXACT"
+  | "NO_OFFICIAL_MATCH_FOUND"
+  | "INSUFFICIENT_INFORMATION";
+
 export interface OfficialComparisonResult {
   matchStatus: "exact_article_match" | "partial_attribute_match" | "no_official_match_found";
+  classification: OfficialMatchClassification;
   matchedProduct: OfficialBrandProductRecord | null;
   identifierMatches: string[];
+  conflictingFields: string[];
+  missingFields: string[];
   specificationDifferences: string[];
+  matchExplanation: string;
+  evidenceSource: string;
+  retrievedAt: string;
   imageComparison: {
     status: "compared" | "insufficient_images";
     similarityNote: string;
@@ -178,11 +203,14 @@ export interface AuthenticitySizeGuidance {
   note: string;
 }
 
+import type { PriceIntelligenceReport } from "./priceIntelligence";
+
 export interface AuthenticityReport {
   investigationId: string;
   listing: MarketplaceListingData;
   officialComparison: OfficialComparisonResult;
   sellerVerification: SellerVerificationResult;
+  priceIntelligence: PriceIntelligenceReport;
   evidenceItems: AuthenticityEvidenceItem[];
   internalEvidenceScore: number;
   scoreMethodologyNote: string;

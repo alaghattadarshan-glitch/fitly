@@ -41,6 +41,8 @@ const SEED_OFFICIAL_PRODUCTS: OfficialBrandProductRecord[] = [
     articleNumber: "HQ6339",
     manufacturerSku: "ADI-UB-HQ6339",
     colourway: "Core Black / Core Black / Cloud White",
+    officialMrpInr: 18999,
+    officialCurrentPriceInr: 18999,
     specifications: {
       Upper: "PRIMEKNIT+ textile upper",
       Midsole: "Light BOOST",
@@ -63,6 +65,8 @@ const SEED_OFFICIAL_PRODUCTS: OfficialBrandProductRecord[] = [
     articleNumber: "CW2288-111",
     manufacturerSku: "NK-AF1-CW2288-111",
     colourway: "White / White",
+    officialMrpInr: 7495,
+    officialCurrentPriceInr: 7495,
     specifications: {
       Upper: "Stitched leather overlays",
       Cushioning: "Nike Air cushioning",
@@ -84,6 +88,8 @@ const SEED_OFFICIAL_PRODUCTS: OfficialBrandProductRecord[] = [
     articleNumber: "00501-0114",
     manufacturerSku: "LEV-501-0114",
     colourway: "Medium Indigo",
+    officialMrpInr: 4599,
+    officialCurrentPriceInr: 4599,
     specifications: {
       Fabric: "100% Cotton Non-Stretch Denim",
       Fit: "Regular through thigh, straight leg",
@@ -105,6 +111,8 @@ const SEED_OFFICIAL_PRODUCTS: OfficialBrandProductRecord[] = [
     articleNumber: "377748-01",
     manufacturerSku: "PM-VN3-37774801",
     colourway: "Sun Stream / Sunset Glow / Puma Black",
+    officialMrpInr: 11999,
+    officialCurrentPriceInr: 11999,
     specifications: {
       Midsole: "NITROFOAM",
       Outsole: "PUMAGRIP rubber compound",

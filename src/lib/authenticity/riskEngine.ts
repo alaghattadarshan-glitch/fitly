@@ -16,6 +16,7 @@ import {
   PhysicalUploadVerification,
   SellerVerificationResult,
 } from "./types";
+import { evaluatePriceIntelligence, PriceIntelligenceReport } from "./priceIntelligence";
 
 export const FITLY_AUTHENTICITY_DISCLAIMER =
   "FITLY provides an evidence-based product verification assessment using available public and permitted information. It is not an official brand authentication service. A definitive physical authentication may require confirmation from the manufacturer or an authorized inspection service.";
@@ -263,11 +264,21 @@ export function evaluateAuthenticityRisk(params: {
     .filter((e) => e.polarity === "missing" || e.polarity === "unverified_claim")
     .map((e) => e.summary);
 
+  const priceIntelligence: PriceIntelligenceReport = evaluatePriceIntelligence({
+    listing,
+    officialProduct: officialComparison.matchedProduct,
+  });
+  if (priceIntelligence.priceAnomalyIndicators.length > 0) {
+    warningsAndMissing.push(...priceIntelligence.priceAnomalyIndicators);
+  }
+  warningsAndMissing.push(...priceIntelligence.priceAnomalyIndicators);
+
   return {
     investigationId,
     listing,
     officialComparison,
     sellerVerification,
+    priceIntelligence,
     evidenceItems,
     internalEvidenceScore: clampedScore,
     scoreMethodologyNote:

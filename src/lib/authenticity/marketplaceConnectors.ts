@@ -124,16 +124,34 @@ function inferDomainFromText(text: string): ProductDomain {
   return "clothing";
 }
 
-function extractUrlHints(url: URL): {
+function extractUrlHints(url: URL, marketplace: MarketplaceId): {
   titleHint: string | null;
   articleHint: string | null;
+  marketplaceListingId: string | null;
+  marketplacePid: string | null;
 } {
   const pathParts = url.pathname.split("/").filter(Boolean);
   const joined = pathParts.join(" ");
   const articleMatch = joined.match(/\b([A-Z]{2}\d{4}|[A-Z0-9]{5,6}-\d{3}|\d{5}-\d{4})\b/i);
 
+  let marketplaceListingId: string | null = null;
+  const marketplacePid = url.searchParams.get("pid") || null;
+
+  if (marketplace === "flipkart") {
+    marketplaceListingId = pathParts.find((p) => /^itm[a-z0-9]+$/i.test(p)) || null;
+  } else if (marketplace === "amazon_india") {
+    const dpIdx = pathParts.findIndex((p) => p.toLowerCase() === "dp" || p.toLowerCase() === "product");
+    if (dpIdx >= 0 && pathParts[dpIdx + 1]) {
+      marketplaceListingId = pathParts[dpIdx + 1];
+    }
+  } else if (marketplace === "myntra") {
+    marketplaceListingId = pathParts.find((p) => /^\d{6,}$/.test(p)) || null;
+  } else if (marketplace === "ajio") {
+    marketplaceListingId = pathParts.find((p) => /^[0-9]+_[a-z]+$/i.test(p)) || pathParts[pathParts.length - 1] || null;
+  }
+
   const slug = pathParts
-    .filter((p) => !/^(dp|gp|p|pd|us|in|en|buy)$/i.test(p) && p.length > 4)
+    .filter((p) => !/^(dp|gp|p|pd|us|in|en|buy)$/i.test(p) && !/^itm[a-z0-9]+$/i.test(p) && p.length > 4)
     .sort((a, b) => b.length - a.length)[0];
 
   const titleHint = slug
@@ -146,6 +164,8 @@ function extractUrlHints(url: URL): {
   return {
     titleHint,
     articleHint: articleMatch ? articleMatch[1].toUpperCase() : null,
+    marketplaceListingId,
+    marketplacePid,
   };
 }
 
@@ -241,7 +261,7 @@ export async function fetchMarketplaceListing(params: {
   }
 
   const now = new Date().toISOString();
-  const hints = extractUrlHints(check.url);
+  const hints = extractUrlHints(check.url, check.marketplace);
 
   let retrievalStatus: MarketplaceListingData["retrievalStatus"] = "manual_only";
   let retrievalNote = "Automated fetch skipped; using URL structure and user-supplied details.";
@@ -306,6 +326,8 @@ export async function fetchMarketplaceListing(params: {
     listingUrl: check.url.toString(),
     retrievalStatus,
     retrievalNote,
+    marketplaceListingId: hints.marketplaceListingId,
+    marketplacePid: hints.marketplacePid,
     productTitle,
     brandName,
     productCategory: productDomain === "footwear" ? "Footwear" : productDomain === "electronics" ? "Electronics" : "Apparel",
@@ -317,6 +339,11 @@ export async function fetchMarketplaceListing(params: {
       fetched.seller ||
       (check.marketplace === "official_brand" && brandName ? `${brandName} Official Store` : null),
     sellerIdentifier: null,
+    sellerRating: null,
+    sellerRatingCount: null,
+    sellerTenure: null,
+    fulfilmentInfo: null,
+    productRating: null,
     productIdentifier: articleNumber,
     modelNumber,
     articleNumber,
@@ -324,8 +351,10 @@ export async function fetchMarketplaceListing(params: {
     colour: m.colour?.trim() || null,
     availableSizes: [],
     specifications: {},
+    mrpInr: null,
     listedPriceInr: m.listedPriceInr ?? fetched.priceInr,
     discountText: null,
+    rawOffers: [],
     returnPolicy: m.returnPolicy?.trim() || null,
     warrantyInfo: m.warrantyInfo?.trim() || null,
     countryOfOrigin: m.countryOfOrigin?.trim() || null,

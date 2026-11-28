@@ -7,7 +7,12 @@
  */
 
 import { authenticityRepository } from "@/lib/db/repositories/authenticityRepository";
-import { MarketplaceListingData, OfficialBrandProductRecord, OfficialComparisonResult } from "./types";
+import {
+  MarketplaceListingData,
+  OfficialBrandProductRecord,
+  OfficialComparisonResult,
+  OfficialMatchClassification,
+} from "./types";
 
 function tokenize(text: string | null): Set<string> {
   if (!text) return new Set();
@@ -110,11 +115,20 @@ export async function discoverOfficialProduct(
   );
 
   if (!bestMatch || bestScore < 20) {
+    const isInsufficient = !listing.brandName && !listing.productTitle && !listing.articleNumber;
     return {
       matchStatus: "no_official_match_found",
+      classification: isInsufficient ? "INSUFFICIENT_INFORMATION" : "NO_OFFICIAL_MATCH_FOUND",
       matchedProduct: null,
       identifierMatches: [],
+      conflictingFields: [],
+      missingFields: ["Official catalogue match", ...(listingArticle ? [] : ["Article number"])],
       specificationDifferences: [],
+      matchExplanation: isInsufficient
+        ? "Insufficient product details retrieved to search the official brand catalogue."
+        : "No exact official product match found in the accessible reference catalogue. Discontinued or seasonal items may not appear.",
+      evidenceSource: "FITLY Official Reference Catalogue",
+      retrievedAt: new Date().toISOString(),
       imageComparison: {
         status: "insufficient_images",
         similarityNote:
@@ -127,23 +141,24 @@ export async function discoverOfficialProduct(
   }
 
   const specDiffs: string[] = [];
+  const conflictingFields: string[] = [];
   if (
     listing.colour &&
     bestMatch.colourway &&
     !bestMatch.colourway.toLowerCase().includes(listing.colour.toLowerCase())
   ) {
-    specDiffs.push(
-      `Colourway difference: listing states "${listing.colour}" vs. official record "${bestMatch.colourway}".`
-    );
+    const msg = `Colourway difference: listing states "${listing.colour}" vs. official record "${bestMatch.colourway}".`;
+    specDiffs.push(msg);
+    conflictingFields.push("colourway");
   }
   if (
     listingArticle &&
     bestMatch.articleNumber &&
     listingArticle !== bestMatch.articleNumber.toLowerCase()
   ) {
-    specDiffs.push(
-      `Article number discrepancy: listing "${listing.articleNumber}" differs from official "${bestMatch.articleNumber}".`
-    );
+    const msg = `Article number discrepancy: listing "${listing.articleNumber}" differs from official "${bestMatch.articleNumber}".`;
+    specDiffs.push(msg);
+    conflictingFields.push("articleNumber");
   }
   if (
     listingModel &&
@@ -151,22 +166,42 @@ export async function discoverOfficialProduct(
     listingModel !== bestMatch.modelNumber.toLowerCase() &&
     !(listingArticle === listingModel && bestMatch.articleNumber?.toLowerCase() === bestMatch.modelNumber.toLowerCase())
   ) {
-    specDiffs.push(
-      `Model number discrepancy: listing "${listing.modelNumber}" differs from official "${bestMatch.modelNumber}".`
-    );
+    const msg = `Model number discrepancy: listing "${listing.modelNumber}" differs from official "${bestMatch.modelNumber}".`;
+    specDiffs.push(msg);
+    conflictingFields.push("modelNumber");
+  }
+
+  let classification: OfficialMatchClassification;
+  if (hasExactIdentifier && conflictingFields.length === 0) {
+    classification = "EXACT_OFFICIAL_MATCH";
+  } else if (bestScore >= 30 && conflictingFields.length === 0) {
+    classification = "PROBABLE_PRODUCT_MATCH";
+  } else {
+    classification = "SIMILAR_PRODUCT_NOT_EXACT";
   }
 
   return {
     matchStatus: hasExactIdentifier ? "exact_article_match" : "partial_attribute_match",
+    classification,
     matchedProduct: bestMatch,
     identifierMatches,
+    conflictingFields,
+    missingFields: listingArticle ? [] : ["Verified manufacturer article number"],
     specificationDifferences: specDiffs,
+    matchExplanation:
+      classification === "EXACT_OFFICIAL_MATCH"
+        ? `Matched official ${bestMatch.brandName} product via exact identifier.`
+        : classification === "PROBABLE_PRODUCT_MATCH"
+          ? `Probable match to ${bestMatch.productName} based on title/attribute alignment; exact article number not confirmed.`
+          : `Similar product found (${bestMatch.productName}), but conflicting or unconfirmed identifiers prevent an exact match.`,
+    evidenceSource: bestMatch.sourceName,
+    retrievedAt: new Date().toISOString(),
     imageComparison: {
       status: listing.productImages.length > 0 && bestMatch.officialImageUrl ? "compared" : "insufficient_images",
       similarityNote:
         listing.productImages.length > 0
           ? "Marketplace image URL captured for visual inspection against official design cues."
-          : "Automated image retrieval was unavailable; upload product photos for visual verification.",
+          : "Automated image retrieval was unavailable.",
       domainChecks,
       cautionNotice:
         "Supporting evidence only: counterfeit listings frequently copy official brand photographs.",

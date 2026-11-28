@@ -1,14 +1,8 @@
 "use client";
 
 import React, { useState, useTransition } from "react";
-import {
-  analyzeProductAuthenticityAction,
-  submitPhysicalVerificationAction,
-  analyzeUploadedImagesAction,
-  extractOcrFromImageAction,
-} from "@/app/actions/authenticityActions";
-import { AuthenticityReport, PhysicalUploadVerification } from "@/lib/authenticity/types";
-import { VisionAnalysisResult } from "@/lib/authenticity/visionAnalyzer";
+import { analyzeProductAuthenticityAction } from "@/app/actions/authenticityActions";
+import { AuthenticityReport } from "@/lib/authenticity/types";
 import { StoredInvestigation } from "@/lib/db/repositories/authenticityRepository";
 import {
   ShieldCheck,
@@ -17,9 +11,10 @@ import {
   ExternalLink,
   CheckCircle2,
   HelpCircle,
-  Upload,
   Ruler,
   Clock,
+  Tag,
+  RefreshCw,
 } from "lucide-react";
 
 interface AuthenticityHubViewProps {
@@ -35,75 +30,23 @@ const OUTCOME_STYLES: Record<AuthenticityReport["outcome"], string> = {
   STRONG_COUNTERFEIT_INDICATORS: "bg-rose-50 border-rose-200 text-rose-900",
 };
 
-export function AuthenticityHubView({ initialHistory, isAuthenticated }: AuthenticityHubViewProps) {
+export function AuthenticityHubView({ initialHistory }: AuthenticityHubViewProps) {
   const [url, setUrl] = useState("");
-  const [showManualFields, setShowManualFields] = useState(false);
-  const [brandName, setBrandName] = useState("");
-  const [productTitle, setProductTitle] = useState("");
-  const [sellerName, setSellerName] = useState("");
-  const [articleNumber, setArticleNumber] = useState("");
-  const [colour, setColour] = useState("");
-
   const [report, setReport] = useState<AuthenticityReport | null>(
     initialHistory[0]?.report || null
   );
   const [history, setHistory] = useState<StoredInvestigation[]>(initialHistory);
   const [error, setError] = useState<string | null>(null);
-
-  // Physical second-stage upload & Vision/OCR state
-  const [uploadType, setUploadType] = useState<PhysicalUploadVerification["uploadType"]>("shoe_box");
-  const [rawOcrText, setRawOcrText] = useState("");
-  const [correctedOcrText, setCorrectedOcrText] = useState("");
-  const [visionResult, setVisionResult] = useState<VisionAnalysisResult | null>(null);
-  const [ocrStatusNote, setOcrStatusNote] = useState<string | null>(null);
-
   const [isPending, startTransition] = useTransition();
 
-  function handleImageFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file || !report) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = typeof reader.result === "string" ? reader.result : "";
-      if (!dataUrl) return;
-      startTransition(async () => {
-        const [vis, ocr] = await Promise.all([
-          analyzeUploadedImagesAction({
-            domain: report.listing.productDomain,
-            purchasedImageDataUrl: dataUrl,
-          }),
-          extractOcrFromImageAction(dataUrl),
-        ]);
-        setVisionResult(vis);
-        setOcrStatusNote(ocr.note);
-        if (ocr.sanitizedText) {
-          setRawOcrText(ocr.sanitizedText);
-        }
-      });
-    };
-    reader.readAsDataURL(file);
-  }
-
-  function handleAnalyze(e: React.FormEvent) {
-    e.preventDefault();
+  function runAnalysis(targetUrl: string) {
     setError(null);
     startTransition(async () => {
-      const res = await analyzeProductAuthenticityAction({
-        url,
-        manual: {
-          brandName: brandName || undefined,
-          productTitle: productTitle || undefined,
-          sellerName: sellerName || undefined,
-          articleNumber: articleNumber || undefined,
-          colour: colour || undefined,
-        },
-      });
-
+      const res = await analyzeProductAuthenticityAction({ url: targetUrl });
       if (!res.success || !res.report) {
-        setError(res.error || "Failed to analyze product link.");
+        setError(res.error || "Unable to analyze product URL.");
         return;
       }
-
       setReport(res.report);
       setHistory((prev) => [
         { id: res.report!.investigationId, userId: null, report: res.report!, createdAt: res.report!.createdAt },
@@ -112,45 +55,29 @@ export function AuthenticityHubView({ initialHistory, isAuthenticated }: Authent
     });
   }
 
-  function handlePhysicalSubmit(e: React.FormEvent) {
+  function handleAnalyze(e: React.FormEvent) {
     e.preventDefault();
-    if (!report) return;
-    setError(null);
-    startTransition(async () => {
-      const res = await submitPhysicalVerificationAction({
-        investigationId: report.investigationId,
-        uploadType,
-        rawOcrText,
-        correctedOcrText: correctedOcrText || null,
-      });
-      if (!res.success || !res.report) {
-        setError(res.error || "Failed to verify physical label details.");
-        return;
-      }
-      setReport(res.report);
-      setRawOcrText("");
-      setCorrectedOcrText("");
-    });
+    runAnalysis(url);
   }
 
   return (
     <div className="space-y-8">
-      {/* Header & Input Card */}
+      {/* Header & URL-Only Input Card */}
       <div className="bg-white border border-[#E8E3D9] rounded-xl p-6 sm:p-8 shadow-xs space-y-6">
         <div className="space-y-2">
           <span className="inline-flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.2em] text-[#967046]">
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span>FITLY Authenticity Intelligence &middot; Before you buy. Verify what you buy.</span>
+            <span>FITLY Before You Buy &middot; Product, Seller, Price &amp; Size Intelligence</span>
           </span>
           <h1 className="text-2xl sm:text-4xl font-serif font-bold text-[#141413]">
             Is This Product Really Authentic?
           </h1>
           <p className="text-sm text-[#5C574F] max-w-2xl">
-            Compare marketplace listings with official brand information before you buy. Supports Amazon India, Flipkart, Myntra, AJIO, and official brand storefronts.
+            Paste a product URL from Flipkart, Amazon India, Myntra, AJIO, or an official brand storefront. FITLY investigates product identity, seller authorization, MRP &amp; discount anomalies, and size suitability.
           </p>
         </div>
 
-        <form onSubmit={handleAnalyze} className="space-y-4">
+        <form onSubmit={handleAnalyze} className="space-y-3">
           <div className="flex flex-col sm:flex-row gap-3">
             <div className="relative flex-1">
               <Search className="w-4 h-4 text-[#888279] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -160,7 +87,7 @@ export function AuthenticityHubView({ initialHistory, isAuthenticated }: Authent
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 placeholder="Paste an Amazon, Flipkart, Myntra or AJIO product link..."
-                className="w-full min-h-[46px] pl-10 pr-4 py-2.5 rounded-lg border border-[#E8E3D9] bg-[#FAF8F5] text-sm text-[#141413] placeholder-[#A8A29E] focus:outline-none focus:border-[#141413]"
+                className="w-full min-h-[46px] pl-10 pr-4 py-2.5 rounded-lg border border-[#E8E3D9] bg-[#FAF8F5] text-sm text-[#141413] placeholder-[#A8A29A] focus:outline-none focus:border-[#141413]"
               />
             </div>
             <button
@@ -172,58 +99,9 @@ export function AuthenticityHubView({ initialHistory, isAuthenticated }: Authent
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="text-[#78716C]">
-              Supported: Amazon India &middot; Flipkart &middot; Myntra &middot; AJIO &middot; Official Brand Sites
-            </span>
-            <button
-              type="button"
-              onClick={() => setShowManualFields(!showManualFields)}
-              className="text-[#967046] font-semibold hover:underline cursor-pointer"
-            >
-              {showManualFields ? "Hide Manual Details" : "+ Add Manual Listing / Seller Details"}
-            </button>
-          </div>
-
-          {showManualFields && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 p-4 rounded-lg bg-[#FAF8F5] border border-[#E8E3D9]">
-              <input
-                type="text"
-                value={brandName}
-                onChange={(e) => setBrandName(e.target.value)}
-                placeholder="Brand (e.g. Adidas, Nike, Levi's)"
-                className="min-h-[42px] px-3 py-2 rounded-md border border-[#E8E3D9] bg-white text-xs"
-              />
-              <input
-                type="text"
-                value={productTitle}
-                onChange={(e) => setProductTitle(e.target.value)}
-                placeholder="Product Title"
-                className="min-h-[42px] px-3 py-2 rounded-md border border-[#E8E3D9] bg-white text-xs"
-              />
-              <input
-                type="text"
-                value={sellerName}
-                onChange={(e) => setSellerName(e.target.value)}
-                placeholder="Seller / Merchant Name"
-                className="min-h-[42px] px-3 py-2 rounded-md border border-[#E8E3D9] bg-white text-xs"
-              />
-              <input
-                type="text"
-                value={articleNumber}
-                onChange={(e) => setArticleNumber(e.target.value)}
-                placeholder="Article / Model No. (e.g. HQ6339)"
-                className="min-h-[42px] px-3 py-2 rounded-md border border-[#E8E3D9] bg-white text-xs font-mono"
-              />
-              <input
-                type="text"
-                value={colour}
-                onChange={(e) => setColour(e.target.value)}
-                placeholder="Colourway (optional)"
-                className="min-h-[42px] px-3 py-2 rounded-md border border-[#E8E3D9] bg-white text-xs"
-              />
-            </div>
-          )}
+          <p className="text-xs text-[#78716C]">
+            Supported: Flipkart &middot; Amazon India &middot; Myntra &middot; AJIO &middot; Official Brand Websites
+          </p>
 
           {error && (
             <div className="p-3.5 rounded-lg bg-[#FAF0EE] border border-[#F5D8D4] text-[#A04030] text-xs flex items-start gap-2">
@@ -234,10 +112,31 @@ export function AuthenticityHubView({ initialHistory, isAuthenticated }: Authent
         </form>
       </div>
 
-      {/* Investigation Report */}
+      {/* Unified Investigation Report */}
       {report && (
         <div className="space-y-6">
-          {/* Assessment Outcome Banner */}
+          {/* Blocked / Incomplete Retrieval Notice with Retry */}
+          {report.listing.retrievalStatus === "blocked_or_unavailable" && (
+            <div className="p-5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <p className="font-bold uppercase tracking-wider text-[11px]">
+                  Automatic Marketplace Retrieval Unavailable ({report.listing.marketplaceLabel})
+                </p>
+                <p>{report.listing.retrievalNote}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => runAnalysis(report.listing.listingUrl)}
+                disabled={isPending}
+                className="px-4 py-2 rounded-md bg-white border border-amber-300 text-amber-950 font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Retry URL</span>
+              </button>
+            </div>
+          )}
+
+          {/* Outcome Banner */}
           <div className={`p-6 rounded-xl border space-y-3 ${OUTCOME_STYLES[report.outcome]}`}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1">
@@ -254,10 +153,10 @@ export function AuthenticityHubView({ initialHistory, isAuthenticated }: Authent
             <p className="text-xs opacity-90">{report.scoreMethodologyNote}</p>
           </div>
 
-          {/* 7-Stage Progress Trace */}
-          <div className="bg-white border border-[#E8E3D9] rounded-xl p-6 space-y-4">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-[#141413]">
-              Investigation Stages Executed
+          {/* Investigation Stages */}
+          <div className="bg-white border border-[#E8E3D9] rounded-xl p-6 space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#141413]">
+              Investigation Stages
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {report.stagesCompleted.map((s) => (
@@ -276,95 +175,130 @@ export function AuthenticityHubView({ initialHistory, isAuthenticated }: Authent
             </div>
           </div>
 
-          {/* Product Overview & Official Brand Comparison */}
+          {/* A. PRODUCT IDENTITY & B. SELLER TRUST */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="bg-white border border-[#E8E3D9] rounded-xl p-6 space-y-4">
-              <h3 className="text-base font-serif font-bold text-[#141413]">Product Overview</h3>
+              <h3 className="text-base font-serif font-bold text-[#141413]">
+                A. Product Identity &amp; Official Match
+              </h3>
               <dl className="space-y-2 text-xs">
                 <div className="flex justify-between py-1.5 border-b border-[#F0ECE4]">
                   <dt className="text-[#66615A]">Marketplace</dt>
                   <dd className="font-semibold text-[#141413]">{report.listing.marketplaceLabel}</dd>
                 </div>
                 <div className="flex justify-between py-1.5 border-b border-[#F0ECE4]">
-                  <dt className="text-[#66615A]">Brand</dt>
-                  <dd className="font-semibold text-[#141413]">{report.listing.brandName || "Not detected"}</dd>
+                  <dt className="text-[#66615A]">Listing ID / PID</dt>
+                  <dd className="font-mono text-[#141413]">
+                    {report.listing.marketplaceListingId || "—"} {report.listing.marketplacePid ? `/ ${report.listing.marketplacePid}` : ""}
+                  </dd>
                 </div>
                 <div className="flex justify-between py-1.5 border-b border-[#F0ECE4]">
-                  <dt className="text-[#66615A]">Product</dt>
-                  <dd className="font-semibold text-[#141413] text-right max-w-xs">{report.listing.productTitle || "Not retrieved"}</dd>
+                  <dt className="text-[#66615A]">Brand &amp; Product</dt>
+                  <dd className="font-semibold text-[#141413] text-right max-w-xs">
+                    {report.listing.brandName || "Unknown"} &middot; {report.listing.productTitle || "Unavailable"}
+                  </dd>
                 </div>
                 <div className="flex justify-between py-1.5 border-b border-[#F0ECE4]">
                   <dt className="text-[#66615A]">Article / Model No.</dt>
-                  <dd className="font-mono text-[#141413]">{report.listing.articleNumber || "Not specified"}</dd>
+                  <dd className="font-mono text-[#141413]">{report.listing.articleNumber || "Not retrieved"}</dd>
                 </div>
                 <div className="flex justify-between py-1.5">
-                  <dt className="text-[#66615A]">Retrieval Status</dt>
+                  <dt className="text-[#66615A]">Official Match Status</dt>
                   <dd className="font-mono uppercase text-[11px] text-[#967046]">
-                    {report.listing.retrievalStatus.replace(/_/g, " ")}
+                    {report.officialComparison.classification.replace(/_/g, " ")}
                   </dd>
                 </div>
               </dl>
-            </div>
-
-            <div className="bg-white border border-[#E8E3D9] rounded-xl p-6 space-y-4">
-              <h3 className="text-base font-serif font-bold text-[#141413]">Official Brand Comparison</h3>
-              {report.officialComparison.matchedProduct ? (
-                <div className="space-y-3 text-xs">
-                  <div className="p-3 rounded-lg bg-[#FAF8F5] border border-[#E8E3D9] space-y-1">
-                    <span className="font-semibold text-[#141413] block">
-                      {report.officialComparison.matchedProduct.productName}
-                    </span>
-                    <span className="text-[#66615A] block">
-                      Source: {report.officialComparison.matchedProduct.sourceName}
-                    </span>
-                    {report.officialComparison.matchedProduct.officialUrl && (
-                      <a
-                        href={report.officialComparison.matchedProduct.officialUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[#967046] font-semibold hover:underline mt-1"
-                      >
-                        <span>View Official Product Page</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </a>
-                    )}
-                  </div>
-                  <ul className="space-y-1 text-[#5C574F]">
-                    {report.officialComparison.identifierMatches.map((m, i) => (
-                      <li key={i}>• {m}</li>
-                    ))}
-                  </ul>
-                </div>
-              ) : (
-                <p className="text-xs text-[#66615A] leading-relaxed">
-                  No exact official brand catalogue record matched the supplied identifiers. Absence of a catalogue match does not mean the item is counterfeit.
-                </p>
+              {report.officialComparison.matchedProduct?.officialUrl && (
+                <a
+                  href={report.officialComparison.matchedProduct.officialUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs text-[#967046] font-semibold hover:underline"
+                >
+                  <span>View Official Brand Record</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
               )}
-              <p className="text-[11px] text-[#78716C] border-t border-[#F0ECE4] pt-3">
-                {report.officialComparison.imageComparison.cautionNotice}
-              </p>
             </div>
-          </div>
 
-          {/* Seller Verification & Separate Size Guidance */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="bg-white border border-[#E8E3D9] rounded-xl p-6 space-y-3">
-              <h3 className="text-base font-serif font-bold text-[#141413]">Seller Verification</h3>
+              <h3 className="text-base font-serif font-bold text-[#141413]">B. Seller Trust</h3>
               <span className="inline-block px-2.5 py-1 rounded-sm bg-[#F3EFE9] border border-[#E3DDCF] text-[11px] font-mono text-[#141413]">
                 {report.sellerVerification.classificationLabel}
               </span>
               <p className="text-xs text-[#5C574F] leading-relaxed">{report.sellerVerification.explanation}</p>
               <p className="text-xs text-[#78716C]">
-                <strong>Warranty Advice:</strong> {report.recommendation.warrantyAdvice}
+                <strong>Warranty:</strong> {report.recommendation.warrantyAdvice}
               </p>
+            </div>
+          </div>
+
+          {/* C. PRICE INTELLIGENCE */}
+          <div className="bg-white border border-[#E8E3D9] rounded-xl p-6 space-y-4">
+            <div className="flex items-center gap-2">
+              <Tag className="w-4 h-4 text-[#967046]" />
+              <h3 className="text-base font-serif font-bold text-[#141413]">C. Price Intelligence</h3>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div className="p-3 rounded-lg bg-[#FAF8F5] border border-[#E8E3D9]">
+                <span className="text-[#66615A] block">Official MRP</span>
+                <span className="font-mono font-bold text-sm text-[#141413]">
+                  {report.priceIntelligence.officialMrpInr ? `₹${report.priceIntelligence.officialMrpInr}` : "Unavailable"}
+                </span>
+              </div>
+              <div className="p-3 rounded-lg bg-[#FAF8F5] border border-[#E8E3D9]">
+                <span className="text-[#66615A] block">Marketplace Price</span>
+                <span className="font-mono font-bold text-sm text-[#141413]">
+                  {report.priceIntelligence.marketplaceSellingPriceInr ? `₹${report.priceIntelligence.marketplaceSellingPriceInr}` : "Unavailable"}
+                </span>
+              </div>
+              <div className="p-3 rounded-lg bg-[#FAF8F5] border border-[#E8E3D9]">
+                <span className="text-[#66615A] block">Actual Discount</span>
+                <span className="font-mono font-bold text-sm text-[#141413]">
+                  {report.priceIntelligence.actualDiscountPercent !== null ? `${report.priceIntelligence.actualDiscountPercent}%` : "—"}
+                </span>
+              </div>
+              <div className="p-3 rounded-lg bg-[#FAF8F5] border border-[#E8E3D9]">
+                <span className="text-[#66615A] block">Price Variation</span>
+                <span className="font-mono font-bold text-sm text-[#141413]">
+                  {report.priceIntelligence.priceVariationPercent !== null ? `${report.priceIntelligence.priceVariationPercent}%` : "—"}
+                </span>
+              </div>
+            </div>
+            <p className="text-xs text-[#5C574F]">{report.priceIntelligence.priceExplanationText}</p>
+            {report.priceIntelligence.priceAnomalyIndicators.length > 0 && (
+              <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-950 space-y-1">
+                {report.priceIntelligence.priceAnomalyIndicators.map((a, i) => (
+                  <p key={i}>• {a}</p>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* D. AUTHENTICITY EVIDENCE & E. SIZE RECOMMENDATION */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="bg-white border border-[#E8E3D9] rounded-xl p-6 space-y-3">
+              <h3 className="text-base font-serif font-bold text-[#141413]">D. Authenticity Evidence</h3>
+              <div className="space-y-2">
+                {report.evidenceItems.map((ev) => (
+                  <div key={ev.id} className="p-3 rounded-lg bg-[#FAF8F5] border border-[#E8E3D9] text-xs space-y-1">
+                    <div className="flex justify-between gap-2">
+                      <span className="font-semibold text-[#141413]">{ev.dimension}</span>
+                      <span className="font-mono text-[10px] uppercase text-[#967046]">
+                        {ev.polarity.replace(/_/g, " ")}
+                      </span>
+                    </div>
+                    <p className="text-[#48443F]">{ev.summary}</p>
+                  </div>
+                ))}
+              </div>
             </div>
 
             <div className="bg-white border border-[#E8E3D9] rounded-xl p-6 space-y-3">
               <div className="flex items-center gap-2">
                 <Ruler className="w-4 h-4 text-[#967046]" />
-                <h3 className="text-base font-serif font-bold text-[#141413]">
-                  Separate FITLY Size Suitability
-                </h3>
+                <h3 className="text-base font-serif font-bold text-[#141413]">E. Size Recommendation</h3>
               </div>
               {report.sizeGuidance.available ? (
                 <div className="space-y-2 text-xs">
@@ -384,132 +318,20 @@ export function AuthenticityHubView({ initialHistory, isAuthenticated }: Authent
             </div>
           </div>
 
-          {/* Evidence Provenance Breakdown */}
-          <div className="bg-white border border-[#E8E3D9] rounded-xl p-6 space-y-4">
-            <h3 className="text-base font-serif font-bold text-[#141413]">
-              Evidence Provenance &amp; Verification Status
-            </h3>
-            <div className="space-y-2.5">
-              {report.evidenceItems.map((ev) => (
-                <div key={ev.id} className="p-3.5 rounded-lg bg-[#FAF8F5] border border-[#E8E3D9] space-y-1.5 text-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-semibold text-[#141413]">{ev.dimension}</span>
-                    <div className="flex flex-wrap gap-1.5 font-mono text-[10px] uppercase">
-                      <span className="px-2 py-0.5 rounded-sm bg-white border border-[#E8E3D9]">
-                        {ev.polarity.replace(/_/g, " ")}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-sm bg-white border border-[#E8E3D9]">
-                        {ev.isOfficialSource ? "Official Source" : ev.isSellerSupplied ? "Seller-Supplied" : "User / Independent"}
-                      </span>
-                    </div>
-                  </div>
-                  <p className="text-[#48443F]">{ev.summary}</p>
-                  <p className="text-[11px] text-[#78716C]">
-                    Source: {ev.sourceName} &middot; {ev.confidenceAndLimitations}
-                  </p>
-                </div>
+          {/* F. FINAL PURCHASE GUIDANCE & DISCLAIMER */}
+          <div className="bg-white border border-[#E8E3D9] rounded-xl p-6 space-y-3 text-xs">
+            <h3 className="text-base font-serif font-bold text-[#141413]">F. Final Purchase Guidance</h3>
+            <ul className="space-y-1 text-[#5C574F]">
+              {report.recommendation.prePurchaseChecklist.map((c, i) => (
+                <li key={i}>• {c}</li>
               ))}
-            </div>
-          </div>
-
-          {/* Warnings & Second-Stage Physical Verification */}
-          {report.warningsAndMissing.length > 0 && (
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-5 space-y-2 text-xs text-amber-950">
-              <h3 className="font-bold uppercase tracking-wider text-[11px]">
-                Warnings &amp; Missing Information
-              </h3>
-              <ul className="space-y-1">
-                {report.warningsAndMissing.map((w, i) => (
-                  <li key={i}>• {w}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {/* Optional Second-Stage Physical Verification */}
-          <div className="bg-white border border-[#E8E3D9] rounded-xl p-6 space-y-4">
-            <div className="flex items-center gap-2">
-              <Upload className="w-4 h-4 text-[#967046]" />
-              <h3 className="text-base font-serif font-bold text-[#141413]">
-                Second-Stage Physical Label / Box / Invoice Check (Optional)
-              </h3>
-            </div>
-            <p className="text-xs text-[#66615A]">
-              Upload a product/box/label photograph for Vision + OCR analysis, or paste label text directly. You can edit OCR text to fix misreads.
-            </p>
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-[#141413] block">
-                Upload Product / Label Photo (JPEG, PNG, WebP &le; 5MB)
-              </label>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={handleImageFileUpload}
-                className="block w-full text-xs text-[#5C574F] file:mr-3 file:py-2 file:px-4 file:rounded-md file:border file:border-[#E8E3D9] file:text-xs file:font-semibold file:bg-[#FAF8F5] file:text-[#141413]"
-              />
-              {visionResult && (
-                <div className="p-3 rounded-lg bg-[#FAF8F5] border border-[#E8E3D9] text-xs space-y-1">
-                  <span className="font-mono text-[10px] uppercase text-[#967046] block">
-                    Vision Analysis Status: {visionResult.status} ({visionResult.provider})
-                  </span>
-                  <p className="text-[#141413]">{visionResult.visualSimilaritySummary}</p>
-                  <p className="text-[11px] text-[#78716C]">{visionResult.cautionNotice}</p>
-                </div>
-              )}
-              {ocrStatusNote && <p className="text-[11px] text-[#78716C]">{ocrStatusNote}</p>}
-            </div>
-            {!isAuthenticated ? (
-              <p className="text-xs text-amber-800">Sign in to attach physical verification evidence privately to your account.</p>
-            ) : (
-              <form onSubmit={handlePhysicalSubmit} className="space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <select
-                    value={uploadType}
-                    onChange={(e) => setUploadType(e.target.value as PhysicalUploadVerification["uploadType"])}
-                    className="min-h-[42px] px-3 py-2 rounded-lg border border-[#E8E3D9] text-xs bg-white"
-                  >
-                    <option value="shoe_box">Shoe Box Label</option>
-                    <option value="article_label">Product Article-Number Label</option>
-                    <option value="size_label">Size Label</option>
-                    <option value="tag">Brand Hang Tag</option>
-                    <option value="invoice">Purchase Invoice</option>
-                    <option value="warranty_card">Warranty Card</option>
-                  </select>
-                  <input
-                    type="text"
-                    required
-                    value={rawOcrText}
-                    onChange={(e) => setRawOcrText(e.target.value)}
-                    placeholder="Extracted label text (e.g. ART HQ6339)"
-                    className="min-h-[42px] px-3 py-2 rounded-lg border border-[#E8E3D9] text-xs font-mono"
-                  />
-                </div>
-                <input
-                  type="text"
-                  value={correctedOcrText}
-                  onChange={(e) => setCorrectedOcrText(e.target.value)}
-                  placeholder="Optional corrected OCR text if label was misread"
-                  className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-[#E8E3D9] text-xs font-mono"
-                />
-                <button
-                  type="submit"
-                  disabled={isPending}
-                  className="min-h-[42px] px-5 py-2 rounded-lg bg-[#141413] text-white text-xs font-semibold hover:bg-[#292623] cursor-pointer"
-                >
-                  Compare Physical Label
-                </button>
-              </form>
-            )}
-          </div>
-
-          {/* Legal Disclaimer */}
-          <div className="p-4 rounded-lg bg-[#FAF8F5] border border-[#E8E3D9] text-[11px] text-[#78716C] leading-relaxed">
-            {report.disclaimer}
+            </ul>
+            <p className="text-[11px] text-[#78716C] pt-3 border-t border-[#F0ECE4]">{report.disclaimer}</p>
           </div>
         </div>
       )}
 
-      {/* History */}
+      {/* Recent Investigations */}
       {history.length > 0 && (
         <div className="bg-white border border-[#E8E3D9] rounded-xl p-6 space-y-3">
           <h3 className="text-sm font-bold uppercase tracking-wider text-[#141413] flex items-center gap-2">
